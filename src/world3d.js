@@ -3,7 +3,8 @@
    tekstur prosedural (genteng, aspal, paving, keramik, rumput). Tidak ada aset eksternal.
    Membaca state game (S, near, stations, dll dari src/game.js) dan tidak mengubah aturan main. */
 import * as THREE from 'three';
-import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 
 const R = window.R = {};
 const isMobile = matchMedia('(pointer:coarse)').matches;
