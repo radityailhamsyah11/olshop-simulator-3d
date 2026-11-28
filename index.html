@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#f97316">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🛍️%3C/text%3E%3C/svg%3E">
+<title>Olshop Simulator 3D</title>
+<meta name="description" content="Simulator jualan online di kios kampung, 3D low-poly. Packing paket, antar ke agen, biayai kuliah Dina.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="gl"></div>
+<div id="labels"></div>
+
+<div id="hud" hidden>
+  <div class="hrow">
+    <span class="chip" id="hDay"></span>
+    <span class="chip money" id="hMoney"></span>
+    <span class="chip" id="hRate"></span>
+    <span class="chip en"><span id="hEn"></span><i class="mini"><b id="hEnBar"></b></i></span>
+    <button class="chip btn" id="bMute" aria-label="suara" onclick="toggleMute()">🔊</button>
+  </div>
+  <div class="hrow sub"><span class="chip goal" id="hGoal"></span></div>
+  <div id="bar"><i id="barFill"></i></div>
+</div>
+
+<div id="screen" class="panel" hidden></div>
+
+<div id="play" hidden>
+  <div id="status"></div>
+  <div id="ordsWrap">
+    <button id="ordsBtn" onclick="toggleOrds()">📋 Pesanan <b id="ordsN">0</b></button>
+    <div id="ords" hidden></div>
+  </div>
+  <div id="joy" aria-label="joystick"><i id="knob"></i></div>
+  <div id="rbtns">
+    <button id="bHp" onclick="openPad()" aria-label="HP">📱</button>
+    <button id="act" disabled onclick="doAct()">Dekati sesuatu</button>
+  </div>
+  <div id="keysHint">WASD / panah: jalan · E / Spasi: aksi · Q: HP · klik tanah: jalan ke situ</div>
+</div>
+
+<div id="toasts"></div>
+<div id="modal" hidden></div>
+<div id="boot" class="boot">Memuat kampung… 🛵</div>
+
+<script src="src/audio.js"></script>
+<script src="src/game.js"></script>
+<script type="module" src="src/world3d.js"></script>
+</body>
+</html>

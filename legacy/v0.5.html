@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Olshop Simulator (Prototipe v0.5)</title>
+<style>
+:root{--bg:#fff7ed;--card:#fff;--ink:#2b2118;--mute:#7a6a5a;--acc:#f97316;--good:#16a34a;--bad:#dc2626;--line:#eadfce}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);user-select:none;-webkit-user-select:none}
+#app{max-width:640px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+#hud{position:sticky;top:0;z-index:5;background:var(--acc);color:#fff;padding:8px 14px;font-weight:600}
+#hud .r{display:flex;justify-content:space-between;font-size:14px;margin-bottom:3px}
+#bar{height:6px;background:rgba(255,255,255,.35);border-radius:3px;margin-top:5px;overflow:hidden}
+#bar i{display:block;height:100%;background:#fff;width:0}
+#screen{padding:12px;flex:1}
+h1{font-size:26px;margin:8px 0}
+h2{font-size:20px;margin:6px 0 10px}
+p{line-height:1.5;margin:8px 0}
+ul.how{padding-left:18px;line-height:1.55;font-size:14px}
+.mute{color:var(--mute);font-size:13px;margin:10px 0 6px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{flex:1 1 22%;padding:9px 2px;border:2px solid var(--line);background:var(--card);border-radius:12px;font-size:12.5px;font-weight:600;color:var(--ink)}
+.tabs button.on{border-color:var(--acc);background:#ffedd5}
+.tabs b{background:var(--acc);color:#fff;border-radius:10px;padding:1px 6px;font-size:11px;margin-left:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.who{font-size:12px;color:var(--mute);margin-bottom:4px}
+.msg{font-size:15px;margin-bottom:8px;line-height:1.4}
+.pat{height:5px;background:#f1e7d8;border-radius:3px;overflow:hidden;margin-bottom:10px}
+.pat i{display:block;height:100%;background:var(--good);width:100%}
+.opts{display:flex;flex-direction:column;gap:6px}
+button{font:inherit;cursor:pointer}
+.opts button,.act{padding:11px 12px;border:1.5px solid var(--line);background:#fffaf3;border-radius:10px;text-align:left;font-size:14px;color:var(--ink);width:100%}
+.opts button:active,.act:active{background:#ffedd5}
+.act:disabled,.opts button:disabled{opacity:.4}
+.big{width:100%;padding:15px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-size:17px;font-weight:700;margin-top:12px}
+.big:disabled{opacity:.4}
+.empty{text-align:center;color:var(--mute);padding:24px 10px}
+.prow{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.prow .n{flex:1;font-size:14px;line-height:1.4}.prow small{color:var(--mute)}
+.prow button{padding:8px 10px;border:1.5px solid var(--acc);background:#fff;color:var(--acc);border-radius:9px;font-weight:600}
+.prow button:disabled{opacity:.35}
+.banner{background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:10px}
+#toasts{position:fixed;top:78px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:40}
+.toast{background:#2b2118;color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;max-width:88%;text-align:center}
+.toast.good{background:var(--good)}.toast.bad{background:var(--bad)}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:flex-end;justify-content:center}
+#modal[hidden]{display:none}
+.sheet{background:#fff;width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:14px;max-height:92vh;overflow:auto}
+.sheet h3{margin:0 0 4px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{position:relative}
+.tbtn,.grid3 button{width:100%;padding:9px 4px;border:2px solid var(--line);background:#fffaf3;border-radius:10px;font-size:12.5px;color:var(--ink);position:relative}
+.tile.on .tbtn,.grid3 button.on{border-color:var(--acc);background:#ffedd5}
+.grid3 button.rec{box-shadow:0 0 0 2px #86efac}
+.tbtn:disabled{opacity:.35}
+.badge{position:absolute;top:-6px;right:-4px;background:var(--acc);color:#fff;border-radius:10px;padding:1px 7px;font-size:12px;font-weight:700}
+.minus{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);background:#fff;border:1.5px solid var(--bad);color:var(--bad);border-radius:12px;padding:0 10px;font-weight:700;font-size:14px;line-height:20px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.row{display:flex;gap:8px;margin-top:16px}
+.row button{flex:1;padding:13px 6px;border-radius:10px;font-weight:700;border:0;font-size:14px}
+.ghost{background:#f1e7d8;color:var(--ink)}
+.go{background:var(--acc);color:#fff}.go:disabled{opacity:.4}
+.hint{font-size:12px;color:var(--mute);margin-top:8px}
+.sum{display:grid;grid-template-columns:1fr auto;gap:6px 10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px}
+.sum b{text-align:right}
+.eb{height:10px;background:#f1e7d8;border-radius:5px;overflow:hidden;margin:6px 0 12px}
+.eb i{display:block;height:100%;background:#3b82f6}
+.lv{display:flex;justify-content:space-between;font-weight:700;margin-bottom:8px}
+.cust{background:#fff;border:2px solid var(--acc);border-radius:14px;padding:12px;text-align:center;margin-bottom:12px}
+.cust .want{font-size:28px;letter-spacing:3px;min-height:42px}
+.lgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lgrid button{padding:16px 4px;border:2px solid var(--line);background:#fff;border-radius:14px;font-size:28px}
+.lgrid button:active{background:#ffedd5}
+.flash{animation:fl .25s}
+@keyframes fl{0%{background:#fecaca}100%{background:#fff}}
+.wrap{position:relative}
+canvas{width:100%;height:auto;display:block;border-radius:14px;border:2px solid var(--line);touch-action:none;background:#bfe3ff;aspect-ratio:16/9}
+.ctl{display:flex;gap:8px;margin-top:8px}
+.ctl button{height:58px;border:0;border-radius:14px;font-weight:700;touch-action:none}
+#bL,#bR{width:76px;background:#2b2118;color:#fff;font-size:26px}
+#bHp{width:64px;background:#1f2937;color:#fff;font-size:18px}
+#bHp.ping{animation:pg .8s infinite;background:#dc2626}
+@keyframes pg{50%{transform:scale(1.07)}}
+.phone{background:#111827;border-radius:26px;padding:10px 8px 8px;margin-bottom:4px}
+.pbar{display:flex;justify-content:space-between;color:#e5e7eb;font-size:11px;padding:0 10px 6px}
+.ptitle{background:#fff;border-radius:16px 16px 0 0;padding:8px 10px 0;display:flex;align-items:center;gap:8px;min-height:6px}
+.ptitle .back{border:0;background:none;color:#2563eb;font-size:14px;font-weight:600;padding:2px 0}
+.pbody{background:#fff;border-radius:0 0 16px 16px;padding:10px;min-height:46vh;max-height:56vh;overflow:auto}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;padding:10px 0}
+.apps button{border:0;background:none;font-size:11.5px;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:5px}
+.apps .ic{position:relative;width:54px;height:54px;border-radius:14px;background:#eef2ff;display:flex;align-items:center;justify-content:center;font-size:28px}
+.apps .ic b{position:absolute;top:-5px;right:-5px;background:#dc2626;color:#fff;border-radius:10px;padding:1px 6px;font-size:11px}
+#bL:active,#bR:active{background:#c2410c}
+#act{flex:1;background:var(--acc);color:#fff;font-size:15px;padding:0 10px}
+#act:disabled{background:#e5d9c6;color:#8a7a68}
+.story{padding:18px}
+#ords{margin-top:8px;font-size:13px}
+.ord{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 9px;margin-bottom:5px}
+.status{font-size:13px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 9px;margin-top:8px}
+footer{font-size:11px;color:var(--mute);text-align:center;padding:10px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud" hidden>
+    <div class="r"><span id="h1"></span><span id="hMoney"></span></div>
+    <div class="r"><span id="hRate"></span><span id="hEn"></span></div>
+    <div id="bar"><i id="barFill"></i></div>
+  </div>
+  <div id="screen"></div>
+  <footer>Prototipe v0.5 · marketplace fiktif "Tokoku" · angka belum diseimbangkan</footer>
+</div>
+<div id="toasts"></div>
+<div id="modal" hidden></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const fmt = n => 'Rp' + Math.round(n) + 'rb';
+const NAMES = ['Rina','Budi','Sari','Dimas','Putri','Joko','Ayu','Fajar','Nisa','Eko','Tika','Rizky'];
+const P = [
+  {id:'kaos', n:'Kaos polos', e:'👕', cost:20, base:45, pk:'plastik', ud:1},
+  {id:'case', n:'Case HP', e:'📱', cost:12, base:35, pk:'plastik', ud:1},
+  {id:'gelas', n:'Gelas keramik', e:'☕', cost:18, base:50, pk:'bubble', ud:2},
+  {id:'tas', n:'Tas selempang', e:'👜', cost:40, base:95, pk:'kardus', ud:3},
+  {id:'serum', n:'Serum wajah', e:'🧴', cost:25, base:70, pk:'bubble', ud:4}
+];
+const PID = Object.fromEntries(P.map(p => [p.id, p]));
+const PK = {plastik:{n:'Plastik', c:1, r:0}, kardus:{n:'Kardus', c:3, r:1}, bubble:{n:'Kardus + bubble', c:5, r:2}};
+const UPG = [
+  {k:'pickup', n:'Langganan kurir jemput', cost:150, d:'Kurir datang ke depan kios dan antri. Nggak perlu jalan jauh ke agen'},
+  {k:'meja', n:'Meja packing rapi', cost:90, d:'Kemasan yang tepat disorot otomatis'},
+  {k:'printer', n:'Printer resi thermal', cost:140, d:'Resi tercetak otomatis'},
+  {k:'lakban', n:'Bubble & lakban grosir', cost:100, d:'Biaya kemasan turun 40%'},
+  {k:'ring', n:'Ring light & foto produk', cost:160, d:'Chat masuk 20% lebih sering'},
+  {k:'wifi', n:'Wi-Fi kencang', cost:120, d:'Sabar pembeli habis 25% lebih lambat'},
+  {k:'kipas', n:'Kipas angin', cost:80, d:'Energi terkuras 30% lebih pelan'},
+  {k:'kopi', n:'Mesin kopi', cost:110, d:'Makan dan ngopi memulihkan +40% energi'},
+  {k:'cctv', n:'CCTV meja packing', cost:200, d:'Retur nakal lebih gampang ditolak'}
+];
+const CH = [
+  {n:'Daftar ulang kuliah Dina', amt:350, day:6, thanks:'Uangnya udah masuk, Kak! Aku resmi jadi mahasiswa! Makasih banyak 🥹',
+   intro:'Kak, aku keterima kuliah di kota! 😭 Tapi daftar ulangnya mahal ya... Maaf bikin Kakak repot.'},
+  {n:'SPP semester Dina', amt:700, day:12, thanks:'SPP lunas! Dosenku baik-baik, Kak. Aku janji belajar yang rajin.',
+   intro:'Kak, tagihan SPP semester pertama sudah keluar. Aku nggak enak minta terus...'},
+  {n:'Laptop dan biaya KKN Dina', amt:1000, day:18, thanks:'Laptopnya udah kupakai nugas, Kak! Kakak jangan lupa istirahat ya.',
+   intro:'Kak, tugas kuliahku makin banyak, aku butuh laptop. Terus bentar lagi ada KKN juga...'},
+  {n:'DP ruko biar tokomu punya alamat', amt:1600, day:24, thanks:'Kak... kita punya ruko sendiri! Makasih udah kerja keras demi aku. Aku sayang Kakak.',
+   intro:'Kak, kata temanku ada ruko kecil di depan pasar yang bisa dicicil. Biar toko Kakak punya alamat sendiri!'}
+];
+const NEWS = {
+  2:'🏷️ Produk baru: gelas keramik. Mulai hari ini pembeli suka menawar harga.',
+  3:'📦 Produk baru: tas selempang. Pembeli bisa menagih paket, dan kejadian harian (hujan, listrik mati) mulai muncul.',
+  4:'🧴 Produk baru: serum wajah. Mulai hari ini ada pembeli yang minta retur.',
+  5:'🧑‍💼 Reseller mulai datang borongan.'
+};
+const WD = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+const EVT = {
+  hujan:'🌧️ Hujan deras: orang rebahan di rumah dan belanja online, pembeli lebih ramai.',
+  listrik:'🔌 Mati listrik: resi harus ditulis manual (kecuali kamu punya printer resi).',
+  kembar:'🎉 Tanggal kembar! Pembeli membanjir dan banyak yang minta potongan harga.',
+  kurir:'🚚 Kurir lagi kacau: kurir datang telat dan antrean agen lebih panjang.'
+};
+const COUR = ['KurirKilat', 'PaketCepat', 'ExpressKu', 'Si Motor'];
+let DAY = 240;
+const LIVE = 30, LIVING = 10, CARRY = 6, HAND = 3, AGEN_CLOSE = 0.85, MAXCHAT = 3;
+const SPEEDS = [['Santai', 360], ['Normal', 240], ['Cepat', 150]];
+const W = 640, H = 360, WORLD = 1700, FY = 318, SPD = 170, NEAR = 50;
+
+let S, timer = null, hubTab = 'kulakan', pk = null, live = null, liveTimer = null;
+let padOpen = false, padTab = 'chat', rakOpen = false, packOpen = false;
+let worldOn = false, cv = null, ctx = null, raf = 0, lastTs = 0, near = null, cam = 0, vil = [];
+let storyCur = null;
+const keys = {};
+
+const wd = () => (S.day - 1) % 7;
+const closed = () => wd() === 6;
+const u = k => !!S.up[k];
+const lvl = () => Math.min(5, 1 + Math.floor(Object.keys(S.up).length / 2));
+const rent = () => [100, 100, 200, 200, 300][lvl() - 1];
+const avg = () => S.ratings.reduce((a, b) => a + b, 0) / S.ratings.length;
+const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
+const itemsTxt = its => its.map(i => i.q + '× ' + i.p.e + ' ' + i.p.n).join(', ');
+const priceOf = its => its.reduce((a, i) => a + S.price[i.p.id] * i.q, 0);
+const carryTotal = () => Object.values(S.carry).reduce((a, b) => a + b, 0);
+const UP = () => P.filter(p => S.day >= p.ud);
+const clockMin = () => 480 + Math.floor(Math.min(1, S.t / DAY) * 540);
+const clockTxt = () => { const m = clockMin(); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+
+function newGame() {
+  S = {day:1, money:630, energy:100, ratings:[5,4,5,4], stock:{kaos:4, case:4, gelas:0, tas:0, serum:0}, price:{}, deliv:[], up:{},
+       ch:0, chDue:CH[0].day, chAmt:CH[0].amt, chPen:false, neg:0, rush:false, chats:[], orders:[], t:0, nid:1, today:[],
+       phase:'hub', evDay:0, ev:null, notes:[], story:['intro'], sold:0, lost:0, moneyStart:630, nightUsed:{},
+       pl:{x:300, f:1, tx:null}, hold:0, carry:{}, hand:[], outbox:[], couriers:[], csched:[], ci:0,
+       queue:2, queueT:0, agenWait:0, agenMax:1, liveUsed:false, first:false};
+  P.forEach(p => S.price[p.id] = p.base);
+}
+
+function toast(t, kind) {
+  const d = document.createElement('div');
+  d.className = 'toast ' + (kind || '');
+  d.textContent = t;
+  const box = $('#toasts');
+  box.appendChild(d);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => d.remove(), 2600);
+}
+
+function hud() {
+  $('#hud').hidden = false;
+  const clock = S.phase === 'jual' ? ' · ' + clockTxt() : '';
+  $('#h1').textContent = 'Hari ' + S.day + ' (' + WD[wd()] + ')' + clock + ' · Lv' + lvl();
+  $('#hMoney').textContent = fmt(S.money);
+  $('#hRate').textContent = '★ ' + avg().toFixed(1);
+  $('#hEn').textContent = '⚡ ' + Math.round(S.energy) + '%';
+  const f = $('#barFill');
+  if (f) f.style.width = (S.phase === 'jual' ? Math.min(100, S.t / DAY * 100) : 0) + '%';
+}
+
+function rate(n, why) {
+  S.ratings.push(n);
+  if (S.ratings.length > 25) S.ratings.shift();
+  S.today.push(n);
+  toast(stars(n) + ' ' + why, n >= 4 ? 'good' : n <= 2 ? 'bad' : '');
+  hud();
+}
+function spend(e) { S.energy = clamp(S.energy - e * (u('kipas') ? 0.7 : 1), 0, 100); }
+function closeModal() { $('#modal').hidden = true; padOpen = false; rakOpen = false; packOpen = false; }
+
+/* ================= Cerita ================= */
+function storyPages(id) {
+  if (id === 'intro') return [
+    {w:'📖 Cerita', t:'Kamu baru lulus SMA dan sekarang jaga sebuah kios kecil di kampung. Jualannya lewat marketplace "Tokoku". Orang tuamu sudah nggak ada, jadi kamu tinggal berdua dengan adikmu, Dina.'},
+    {w:'💬 Dina', t:CH[0].intro + ' Daftar ulangnya ' + fmt(CH[0].amt) + ', paling lambat hari ke-' + CH[0].day + '.'},
+    {w:'💭 Kamu', t:'Tenang, Din. Kakak jual kaos dan case HP dulu. Hari pertama santai: tunggu chat masuk, buka HP, ambil barang di rak, packing di meja, lalu antar ke agen ekspedisi di ujung jalan.'}
+  ];
+  const i = +id.slice(2), pages = [{w:'💬 Dina', t:CH[i].thanks}];
+  if (CH[i + 1]) pages.push({w:'💬 Dina', t:CH[i + 1].intro + ' Butuh ' + fmt(CH[i + 1].amt) + ' sebelum hari ke-' + CH[i + 1].day + '.'});
+  else pages.push({w:'📖 Cerita', t:'Toko kecilmu sekarang punya alamat sendiri, dan Dina tinggal fokus kuliah. Tamat. Terima kasih sudah main!'});
+  return pages;
+}
+function playStories(then) {
+  if (!S.story.length) return then();
+  storyCur = {pages:storyPages(S.story.shift()), i:0, then};
+  renderStory();
+}
+function renderStory() {
+  const p = storyCur.pages[storyCur.i], last = storyCur.i >= storyCur.pages.length - 1;
+  $('#screen').innerHTML = '<div class="card story"><div class="who">' + p.w + '</div><div class="msg" style="font-size:17px">' + p.t + '</div></div>' +
+    '<button class="big" onclick="storyNext()">' + (last ? 'Lanjut' : 'Berikutnya') + '</button>';
+}
+function storyNext() {
+  if (!storyCur) return;
+  storyCur.i++;
+  if (storyCur.i >= storyCur.pages.length) { const f = storyCur.then; storyCur = null; f(); }
+  else renderStory();
+}
+
+/* ================= Layar awal ================= */
+function showStart() {
+  S = null;
+  stopWorld();
+  $('#hud').hidden = true;
+  $('#screen').innerHTML =
+    '<h1>🛍️ Olshop Simulator</h1>' +
+    '<p>Kamu penjual baru di <b>Tokoku</b>. Adikmu, Dina, mulai kuliah dan butuh biaya. Modal Rp630rb dan sebuah kios kecil di kampung.</p>' +
+    '<ul class="how">' +
+    '<li><b>Jalan</b> dengan tombol ◀ ▶ (tahan), tap layar, atau panah/WASD. Dekati benda lalu tekan tombol aksi.</li>' +
+    '<li><b>HP</b> (tombol 📱, bisa dibuka di mana saja, juga saat antri di agen): balas chat, lihat pesanan, kulakan, atur harga, upgrade, dan Live TikTok.</li>' +
+    '<li><b>Rak</b>: ambil barang sesuai pesanan. <b>Meja packing</b>: masukkan barang, pilih kemasan, tulis resi. Waktu berhenti saat kamu di rak atau meja packing.</li>' +
+    '<li><b>Antar paket</b> ke agen ekspedisi di ujung jalan kampung (antri, tutup sore). Upgrade "kurir jemput" biar kurir yang datang ke kios.</li>' +
+    '<li>Hari Minggu toko tutup dan sewa kos ditagih. Rugi 3 hari berturut-turut berarti bangkrut.</li>' +
+    '<li>Kirim uang ke Dina sebelum tenggat tiap bab. Telat sekali: tenggat mundur 3 hari dan biaya naik 10%.</li></ul>' +
+    '<button class="big" onclick="begin()">Mulai jualan</button>';
+}
+function begin() { newGame(); showHub(); }
+
+/* ================= Konten iPad (dipakai pagi dan siang) ================= */
+function bodyKulakan() {
+  const f = S.rush ? 1.25 : 1;
+  return '<button class="act" style="margin-bottom:10px" ' + (closed() ? 'disabled' : '') + ' onclick="toggleRush()">' +
+    (S.rush ? '☑' : '☐') + ' Kurir kilat (+25%, tiba sekitar jam 12:00 hari ini)</button>' +
+    UP().map(p => {
+      const c = Math.round(p.cost * f * 10) / 10;
+      return '<div class="prow"><div style="font-size:26px">' + p.e + '</div><div class="n">' + p.n +
+        '<br><small>Modal ' + fmt(c) + ' · rak <b>' + S.stock[p.id] + '</b> · di jalan ' + incoming(p.id) + '</small></div>' +
+        '<button ' + (S.money < c ? 'disabled' : '') + ' onclick="orderStock(\'' + p.id + '\',1)">+1</button>' +
+        '<button ' + (S.money < c * 5 ? 'disabled' : '') + ' onclick="orderStock(\'' + p.id + '\',5)">+5</button></div>';
+    }).join('') +
+    '<p class="mute">Uang dipotong sekarang. Pesanan biasa tiba besok pagi. Stok habis berarti pesanan nggak bisa dikirim.</p>';
+}
+function bodyHarga() {
+  return UP().map(p => {
+    const pr = S.price[p.id];
+    return '<div class="prow"><div style="font-size:26px">' + p.e + '</div><div class="n">' + p.n +
+      '<br><small>Modal ' + fmt(p.cost) + ' · harga pasar ' + fmt(p.base) + '</small></div>' +
+      '<button onclick="setPrice(\'' + p.id + '\',-5)">−</button><b style="min-width:62px;text-align:center">' + fmt(pr) + '</b>' +
+      '<button onclick="setPrice(\'' + p.id + '\',5)">+</button></div>';
+  }).join('') + '<p class="mute">Lebih murah dari pasar: lebih laris. Lebih mahal: untung per barang naik, tapi lebih banyak yang menawar dan kabur.</p>';
+}
+function bodyUpgrade() {
+  return '<p class="mute">Level toko ' + lvl() + ' · sewa kos ' + fmt(rent()) + ' tiap Minggu malam (naik seiring level).</p>' +
+    UPG.map(g =>
+      '<div class="prow"><div class="n"><b>' + g.n + '</b><br><small>' + g.d + '</small></div>' +
+      (u(g.k) ? '<span>✔</span>' : '<button ' + (S.money < g.cost ? 'disabled' : '') + ' onclick="buyUpg(\'' + g.k + '\')">' + fmt(g.cost) + '</button>') + '</div>').join('');
+}
+function bodyCerita() {
+  const c = CH[S.ch];
+  return '<div class="card"><div class="who">Bab ' + (S.ch + 1) + ' dari ' + CH.length + '</div><div class="msg"><b>' + c.n + '</b><br>' +
+    'Butuh ' + fmt(S.chAmt) + ' sebelum akhir hari ke-' + S.chDue + ' (' + Math.max(0, S.chDue - S.day) + ' hari lagi).' +
+    (S.chPen ? '<br><span style="color:var(--bad)">Sudah telat sekali: biaya naik 10%.</span>' : '') + '</div>' +
+    '<button class="act" ' + (S.money < S.chAmt ? 'disabled' : '') + ' onclick="payChapter()">Kirim ' + fmt(S.chAmt) + ' ke Dina</button></div>' +
+    '<p class="mute">Kirim kapan saja, nggak harus nunggu tenggat.</p>';
+}
+function incoming(pid) { return S.deliv.filter(d => d.pid === pid).reduce((a, d) => a + d.q, 0); }
+
+function refresh() {
+  if (S.phase === 'hub') renderHub();
+  else if (S.phase === 'jual') { if (padOpen && !live) renderPad(); renderOrds(); updateAct(); hud(); }
+}
+function toggleRush() { S.rush = !S.rush; refresh(); }
+function orderStock(pid, q) {
+  const c = PID[pid].cost * (S.rush ? 1.25 : 1) * q;
+  if (S.money < c) return;
+  S.money -= c;
+  S.deliv.push({pid, q, day:S.rush ? S.day : S.day + 1, when:S.rush ? 'siang' : 'pagi'});
+  hud(); refresh();
+}
+function setPrice(pid, d) {
+  const p = PID[pid];
+  S.price[pid] = clamp(S.price[pid] + d, p.cost + 3, Math.round(p.base * 1.5));
+  refresh();
+}
+function buyUpg(k) {
+  const g = UPG.find(x => x.k === k);
+  if (S.money < g.cost || u(k)) return;
+  S.money -= g.cost;
+  S.up[k] = true;
+  toast('🔧 ' + g.n + ' terpasang', 'good');
+  hud(); refresh();
+}
+function finishGame(kind) {
+  clearInterval(timer); clearInterval(liveTimer); live = null;
+  stopWorld(); closeModal();
+  if (kind === 'menang') playStories(() => showEnd('menang')); else showEnd(kind);
+}
+function payChapter() {
+  if (S.money < S.chAmt) return;
+  S.money -= S.chAmt;
+  S.story.push('th' + S.ch);
+  S.ch++;
+  toast('💌 Uang terkirim ke Dina. Terima kasih, Kak!', 'good');
+  if (S.ch >= CH.length) return finishGame('menang');
+  S.chDue = Math.max(CH[S.ch].day, S.day + 3);
+  S.chAmt = CH[S.ch].amt;
+  S.chPen = false;
+  hud();
+  if (S.phase === 'hub') showHub(); else refresh();
+}
+
+/* ================= Pagi ================= */
+function rollEvent() {
+  if (S.day < 3 || closed()) return null;
+  const r = Math.random();
+  return r < 0.2 ? 'hujan' : r < 0.35 ? 'listrik' : r < 0.5 ? 'kembar' : r < 0.62 ? 'kurir' : null;
+}
+function showHub() {
+  S.phase = 'hub';
+  stopWorld();
+  closeModal();
+  if (S.evDay !== S.day) {
+    S.evDay = S.day;
+    S.ev = rollEvent();
+    S.notes = [];
+    if (NEWS[S.day]) S.notes.push(NEWS[S.day]);
+    UP().filter(p => p.ud === S.day && S.day > 1).forEach(p => { S.stock[p.id] += 2; S.notes.push('🎁 Supplier kasih 2 sampel gratis: ' + p.n + '.'); });
+    if (S.day === 2) S.notes.push('💡 Capek jalan ke agen? Upgrade "kurir jemput" di tab Upgrade bikin kurir yang datang ke kios.');
+    const got = S.deliv.filter(d => d.when === 'pagi' && d.day <= S.day);
+    got.forEach(d => S.stock[d.pid] += d.q);
+    S.deliv = S.deliv.filter(d => !got.includes(d));
+    if (got.length) S.notes.push('📦 Kurir mengantar stok pesananmu pagi ini.');
+  }
+  playStories(renderHub);
+}
+function renderHub() {
+  hud();
+  const tabs = [['kulakan','🛒 Kulakan'], ['harga','🏷️ Harga'], ['upgrade','🔧 Upgrade'], ['cerita','📖 Cerita']];
+  const body = hubTab === 'kulakan' ? bodyKulakan() : hubTab === 'harga' ? bodyHarga() : hubTab === 'upgrade' ? bodyUpgrade() : bodyCerita();
+  $('#screen').innerHTML =
+    S.notes.map(n => '<div class="banner">' + n + '</div>').join('') +
+    (S.ev ? '<div class="banner">' + EVT[S.ev] + '</div>' : '') +
+    (closed() ? '<div class="banner">🛌 Hari Minggu: toko tutup. Kulakan, atur strategi, lalu manfaatkan malam.</div>' : '') +
+    '<div class="mute" style="margin-top:0">Kecepatan hari:</div><div class="tabs">' + SPEEDS.map(x => '<button class="' + (DAY === x[1] ? 'on' : '') + '" onclick="setSpeed(' + x[1] + ')">' + x[0] + ' (' + Math.round(x[1] / 60 * 10) / 10 + ' mnt)</button>').join('') + '</div>' +
+    '<div class="tabs">' + tabs.map(t => '<button class="' + (hubTab === t[0] ? 'on' : '') + '" onclick="setHub(\'' + t[0] + '\')">' + t[1] + '</button>').join('') + '</div>' +
+    body +
+    '<button class="big" onclick="' + (closed() ? 'closedDay()' : 'startDay()') + '">' + (closed() ? 'Lanjut ke malam' : 'Buka toko') + '</button>';
+}
+function setHub(t) { hubTab = t; renderHub(); }
+function setSpeed(v) { DAY = v; renderHub(); }
+
+/* ================= Siang: dunia ================= */
+function startDay() {
+  S.phase = 'jual';
+  S.t = 0; S.chats = []; S.orders = []; S.today = [];
+  S.first = S.day === 1;
+  S.spawnT = S.first ? 3 : 6;
+  S.moneyStart = S.money; S.sold = 0; S.lost = 0;
+  S.returAt = S.day >= 4 ? (0.25 + Math.random() * 0.5) * DAY : 9999; S.re = false;
+  S.pl = {x:300, f:1, tx:null}; S.hold = 0;
+  S.carry = {}; S.hand = []; S.outbox = []; S.couriers = []; S.ci = 0; S.agenWait = 0; S.queue = 1 + Math.floor(Math.random() * 3); S.queueT = 8;
+  S.liveUsed = false; S.agenWarned = false;
+  fx = []; dust = []; near = null;
+  const d = S.ev === 'kurir' ? 25 : 0;
+  S.csched = [0.3, 0.5, 0.7].map(x => x * DAY + d + Math.random() * 6);
+  $('#screen').innerHTML =
+    (S.ev ? '<div class="banner">' + EVT[S.ev] + '</div>' : '') +
+    '<div class="wrap"><canvas id="cv" width="' + W + '" height="' + H + '"></canvas></div>' +
+    '<div class="ctl"><button id="bL" aria-label="kiri">◀</button><button id="bHp" onclick="openPad()">📱</button><button id="act" disabled onclick="doAct()">Dekati sesuatu</button><button id="bR" aria-label="kanan">▶</button></div>' +
+    '<div class="status" id="status"></div><div id="ords"></div>';
+  startWorld();
+  renderOrds();
+  hud();
+  clearInterval(timer);
+  timer = setInterval(tick, 100);
+}
+function closedDay() {
+  S.today = []; S.moneyStart = S.money; S.sold = 0; S.lost = 0; S.chats = []; S.orders = [];
+  showNight();
+}
+
+/* ----- Dunia: stasiun, input, gerak ----- */
+const ST_BASE = {
+  rak:{x:110, l:'Rak barang'}, meja:{x:250, l:'Meja packing'},
+  outbox:{x:520, l:'Paket siap kirim'}, agen:{x:1290, l:'Agen ekspedisi'}
+};
+function stations() {
+  const o = Object.assign({}, ST_BASE);
+  if (u('pickup')) o.kurir = {x:650, l:'Zona kurir'};
+  return o;
+}
+function startWorld() {
+  cv = $('#cv'); ctx = cv.getContext('2d');
+  cv.onpointerdown = e => {
+    if (padOpen || rakOpen || packOpen) return;
+    const r = cv.getBoundingClientRect();
+    S.pl.tx = clamp(cam + (e.clientX - r.left) / r.width * W, 30, WORLD - 30);
+  };
+  const hold = (id, v) => {
+    const b = $(id);
+    b.onpointerdown = e => { S.hold = v; S.pl.tx = null; e.preventDefault(); };
+    const off = () => { if (S.hold === v) S.hold = 0; };
+    b.onpointerup = off; b.onpointerleave = off; b.onpointercancel = off;
+    b.oncontextmenu = e => e.preventDefault();
+  };
+  hold('#bL', -1); hold('#bR', 1);
+  vil = [0, 1, 2, 3].map(i => ({x:760 + i * 210 + Math.random() * 60, dir:i % 2 ? 1 : -1, sp:22 + Math.random() * 18, shirt:['#e91e63', '#009688', '#795548', '#3f51b5'][i], ph:0}));
+  worldOn = true; lastTs = 0;
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(frame);
+}
+function stopWorld() { worldOn = false; cancelAnimationFrame(raf); }
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (['arrowleft','arrowright','a','d'].includes(k)) { keys[k] = true; e.preventDefault(); }
+  if ((k === 'e' || k === ' ' || k === 'enter') && worldOn && !padOpen && !rakOpen && !packOpen) { doAct(); e.preventDefault(); }
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+function frame(ts) {
+  if (!worldOn) return;
+  const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
+  lastTs = ts;
+  const pl = S.pl, blocked = padOpen || rakOpen || packOpen;
+  let moved = 0;
+  if (!blocked) {
+    const vx = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0) + S.hold;
+    const ox = pl.x;
+    if (vx) { pl.x = clamp(pl.x + clamp(vx, -1, 1) * SPD * dt, 30, WORLD - 30); pl.tx = null; }
+    else if (pl.tx !== null) {
+      const dx = pl.tx - pl.x;
+      if (Math.abs(dx) > 3) pl.x += Math.sign(dx) * Math.min(Math.abs(dx), SPD * dt); else pl.tx = null;
+    }
+    moved = Math.abs(pl.x - ox);
+    if (pl.x - ox > 0.2) pl.f = 1; else if (pl.x - ox < -0.2) pl.f = -1;
+  }
+  pl.mv = moved > 0.3;
+  if (pl.mv) {
+    pl.ph = (pl.ph || 0) + moved * 0.12;
+    dustT -= dt;
+    if (dustT <= 0) { dustT = 0.14; dust.push({x:pl.x - (pl.f || 1) * 6, y:FY + 2, t:0}); }
+  }
+  vil.forEach(v => { v.x += v.dir * v.sp * dt; v.ph += v.sp * dt * 0.12; if (v.x < 700) v.dir = 1; if (v.x > 1250) v.dir = -1; });
+  cam = clamp(pl.x - W / 2, 0, WORLD - W);
+  let best = null, bd = NEAR;
+  const st = stations();
+  for (const k in st) { const d = Math.abs(st[k].x - pl.x); if (d < bd) { bd = d; best = k; } }
+  if (best !== near) { near = best; updateAct(); }
+  draw(dt);
+  raf = requestAnimationFrame(frame);
+}
+
+let fx = [], dustT = 0, dust = [];
+function addFx(x, y, text, col, delay) { fx.push({x, y, t:-(delay || 0), text, col:col || '#2b2118'}); }
+
+function txt(s, x, y, size, col, bold) {
+  ctx.font = (bold ? '600 ' : '') + size + 'px system-ui,sans-serif';
+  ctx.fillStyle = col || '#2b2118';
+  ctx.textAlign = 'center';
+  ctx.fillText(s, x, y);
+}
+function emo(s, x, y, size) { ctx.font = size + 'px "Apple Color Emoji","Segoe UI Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.fillText(s, x, y); }
+function rr(x, y, w, h, r, fill, stroke, lw) {
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+}
+function circ(x, y, r, fill, stroke, lw) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); } }
+function ell(x, y, rx, ry, fill) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fillStyle = fill; ctx.fill(); }
+function ln(x1, y1, x2, y2, w, col) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.stroke(); }
+function poly(pts, fill) { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
+function parcelBox(x, y, w, h) {
+  rr(x, y, w, h, 2, '#d4a366', '#9a6b34', 1);
+  ctx.fillStyle = '#f1e3c4'; ctx.fillRect(x + w / 2 - 2, y, 4, h);
+}
+
+/* orang digambar dengan kode: kaki dan tangan berayun saat jalan */
+function person(x, y, o) {
+  const now = performance.now(), mv = o.mv ? 1 : 0, ph = o.ph || 0, s = o.s || 1, skin = o.skin || '#f2c9a0';
+  const sw = Math.sin(ph) * 6 * mv;
+  const bob = mv ? -Math.abs(Math.sin(ph)) * 2.5 : Math.sin(now / 450 + (o.seed || 0)) * 0.9;
+  ctx.save(); ctx.translate(x, y); ctx.scale((o.f || 1) * s, s);
+  ell(0, 2, 13, 4, 'rgba(0,0,0,.2)');
+  ln(-4, -13, -4 + sw, 0, 5, o.pants || '#3b4a6b');
+  ln(4, -13, 4 - sw, 0, 5, o.pants || '#3b4a6b');
+  if (o.bag) rr(-15, -31 + bob, 8, 16, 3, o.bag);
+  rr(-9, -31 + bob, 18, 20, 6, o.shirt || '#f97316');
+  if (o.apron) rr(-6, -24 + bob, 12, 13, 3, o.apron);
+  if (o.carry) {
+    ln(-7, -25 + bob, 8, -22 + bob, 4, skin);
+    for (let i = 0; i < Math.min(3, o.carry); i++) parcelBox(2, -32 + bob - i * 9, 18, 9);
+    ln(8, -22 + bob, 12, -26 + bob, 4, skin);
+  } else {
+    ln(-9, -27 + bob, -11, -16 + bob - sw * 0.5, 4, skin);
+    ln(9, -27 + bob, 11, -16 + bob + sw * 0.5, 4, skin);
+  }
+  circ(0, -40 + bob, 9.5, skin);
+  ctx.beginPath(); ctx.arc(0, -41 + bob, 10, Math.PI, 0); ctx.fillStyle = o.hair || '#2b1d12'; ctx.fill();
+  ctx.fillRect(-10, -42 + bob, 20, 3);
+  circ(3, -39 + bob, 1.4, '#222'); circ(7, -39 + bob, 1.4, '#222');
+  if (o.cap) rr(-10, -50 + bob, 20, 6, 3, o.cap);
+  ctx.restore();
+}
+function bike(x, y, col, i) {
+  const t = performance.now() / 280 + i, bob = Math.sin(t) * 1;
+  ell(x, y + 4, 24, 5, 'rgba(0,0,0,.2)');
+  circ(x - 15, y - 4, 7, '#333'); circ(x + 15, y - 4, 7, '#333'); circ(x - 15, y - 4, 3, '#999'); circ(x + 15, y - 4, 3, '#999');
+  rr(x - 17, y - 18 + bob, 34, 11, 5, col);
+  rr(x - 18, y - 22 + bob, 14, 5, 2, '#222');
+  person(x + 2, y - 8 + bob, {s:0.7, shirt:col, cap:col, seed:i});
+}
+
+function skyColor(f) { return f < 0.12 ? '#ffd9a0' : f < 0.62 ? '#8ecbff' : f < 0.82 ? '#ffb27a' : '#7d6fb0'; }
+function skyLow(f) { return f < 0.12 ? '#ffe9c4' : f < 0.62 ? '#c4e6ff' : f < 0.82 ? '#ffd2a6' : '#a99ad0'; }
+function badge(x, y, n, col) {
+  circ(x, y, 11, col || '#dc2626');
+  txt(String(n), x, y + 4, 12, '#fff', true);
+}
+function glow(k, x, w) { if (near === k) ell(x, FY + 4, w + Math.sin(performance.now() / 200) * 3, 9, 'rgba(249,115,22,.4)'); }
+function label(k, x, s) { txt(s, x, 346, 10.5, near === k ? '#c2410c' : '#2b2118', true); }
+
+/* ----- latar: langit, gunung, desa ----- */
+function drawSky(f) {
+  const now = performance.now();
+  ctx.fillStyle = skyColor(f); ctx.fillRect(0, 0, W, 100);
+  ctx.fillStyle = skyLow(f); ctx.fillRect(0, 100, W, 80);
+  const sx = 60 + f * (W - 120), sy = 150 - Math.sin(f * Math.PI) * 110;
+  circ(sx, sy, 16, f > 0.82 ? '#fff6c8' : '#ffe27a');
+  for (let i = 0; i < 4; i++) {
+    const cx = ((now / 90 + i * 220 - cam * 0.1) % (W + 160) + W + 160) % (W + 160) - 80, cy = 36 + (i % 2) * 28;
+    ell(cx, cy, 34, 10, 'rgba(255,255,255,.85)'); ell(cx + 20, cy - 6, 22, 9, 'rgba(255,255,255,.85)');
+  }
+  for (let i = -1; i < 8; i++) {
+    const x = i * 300 - cam * 0.12;
+    poly([x, 250, x + 150, 120, x + 300, 250], '#8fb7b0');
+    poly([x + 110, 150, x + 150, 120, x + 190, 150, x + 150, 160], '#e8f1ef');
+  }
+  for (let i = -1; i < 10; i++) {
+    const x = i * 230 - cam * 0.28;
+    ell(x + 110, 262, 140, 46, '#9bcf8a'); ell(x + 60, 270, 90, 30, '#86c277');
+  }
+}
+function palm(x, h, seed) {
+  const sway = Math.sin(performance.now() / 800 + seed) * 3;
+  ln(x, 296, x + sway * 0.4, 296 - h * 0.5, 7, '#8a6a3d'); ln(x + sway * 0.4, 296 - h * 0.5, x + sway, 296 - h, 6, '#8a6a3d');
+  const tx = x + sway, ty = 296 - h;
+  [[-30, 8], [-22, -8], [0, -14], [22, -8], [30, 8], [-12, 12], [12, 12]].forEach(a => ln(tx, ty, tx + a[0], ty + a[1], 5, '#43a047'));
+  circ(tx - 3, ty + 4, 4, '#a1887f'); circ(tx + 4, ty + 5, 4, '#a1887f');
+}
+function bigTree(x, seed) {
+  const sway = Math.sin(performance.now() / 900 + seed) * 2;
+  rr(x - 6, 250, 12, 46, 3, '#7a5230');
+  circ(x + sway, 232, 30, '#4caf50'); circ(x + 20 + sway, 244, 22, '#66bb6a'); circ(x - 20 + sway, 244, 22, '#66bb6a');
+}
+function houseKampung(x, w, roof, wall) {
+  rr(x, 220, w, 76, 3, wall, '#c9a979', 2);
+  poly([x - 12, 222, x + w / 2, 176, x + w + 12, 222], roof);
+  rr(x + w / 2 - 11, 250, 22, 46, 2, '#7b4b2a');
+  rr(x + 10, 238, 22, 20, 2, '#cfe8f7', '#8d6a4a', 2);
+  if (w > 90) rr(x + w - 32, 238, 22, 20, 2, '#cfe8f7', '#8d6a4a', 2);
+}
+function drawDesa() {
+  // sawah (petak padi bertingkat)
+  for (let r = 0; r < 4; r++) {
+    const y = 236 + r * 14;
+    ctx.fillStyle = r % 2 ? '#7cb342' : '#9ccc65'; ctx.fillRect(900, y, 340, 14);
+    ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(900, y + 12, 340, 2);
+    for (let x = 906; x < 1236; x += 12) ln(x, y + 12, x + Math.sin(performance.now() / 600 + x) * 2, y + 4, 2, '#558b2f');
+  }
+  ln(1110, 236, 1110, 206, 2, '#8d6a4a'); poly([1098, 214, 1110, 198, 1122, 214], '#e0c070'); // orang-orangan sawah
+  houseKampung(690, 90, '#c0562b', '#fff0d6');
+  houseKampung(790, 80, '#8e5a3c', '#e8f3dc');
+  houseKampung(1260, 100, '#b04a2a', '#fde4d0');
+  palm(670, 100, 1); palm(870, 120, 2); palm(1250, 110, 3); palm(1660, 100, 4); palm(1400, 110, 5);
+  bigTree(1190, 6); bigTree(1590, 7);
+  // papan arah
+  ln(1000, 296, 1000, 262, 4, '#7a5230'); rr(960, 250, 90, 22, 4, '#fff', '#7a5230', 2); txt('Agen Paket →', 1005, 265, 10.5, '#c2410c', true);
+}
+
+/* ----- kios ----- */
+function drawKios(f) {
+  const now = performance.now();
+  rr(-30, 304, 650, 8, 0, '#b8956a');
+  rr(-30, 296, 650, 10, 0, '#e0c498');
+  rr(-20, 124, 630, 174, 0, '#f6e4bf');
+  ctx.fillStyle = '#e7cfa0'; ctx.fillRect(-20, 232, 630, 64);
+  ctx.fillStyle = '#c9a979'; ctx.fillRect(-20, 232, 630, 3);
+  for (let x = -20; x <= 600; x += 155) { ctx.fillStyle = '#b98d5a'; ctx.fillRect(x, 124, 7, 174); }
+  // atap/kanopi
+  for (let i = 0; i < 16; i++) { ctx.fillStyle = i % 2 ? '#e8573c' : '#fff3df'; ctx.fillRect(-32 + i * 41, 100, 41, 26); circ(-32 + i * 41 + 20.5, 126, 20.5, i % 2 ? '#e8573c' : '#fff3df'); }
+  rr(-34, 86, 656, 16, 3, '#9a3f22');
+  rr(225, 52, 170, 36, 6, '#fff', '#9a3f22', 3);
+  txt('TOKOKU', 300, 77, 22, '#f97316', true); txt('★ ' + avg().toFixed(1), 365, 77, 11, '#f59e0b', true);
+  // jam dinding
+  circ(310, 170, 20, '#fff', '#7a5230', 3);
+  const m = clockMin(), ha = ((m / 60) % 12) / 12 * Math.PI * 2 - Math.PI / 2, ma = (m % 60) / 60 * Math.PI * 2 - Math.PI / 2;
+  ln(310, 170, 310 + Math.cos(ha) * 10, 170 + Math.sin(ha) * 10, 3, '#2b2118'); ln(310, 170, 310 + Math.cos(ma) * 15, 170 + Math.sin(ma) * 15, 2, '#c2410c');
+  txt(clockTxt(), 310, 204, 11, '#7a5230', true);
+  // dekorasi dinding
+  rr(190, 146, 50, 38, 3, '#fde68a', '#c9a979', 2); txt('PROMO', 215, 170, 10, '#c2410c', true);
+  rr(400, 142, 54, 44, 3, '#fff', '#c9a979', 2); txt('HARI', 427, 160, 9, '#7a5230', true); txt(String(S.day), 427, 178, 16, '#c2410c', true);
+  rr(555, 270, 22, 26, 3, '#a1887f'); ln(566, 270, 566, 244, 3, '#43a047'); circ(560, 244, 8, '#66bb6a'); circ(572, 248, 8, '#4caf50');
+  const st = stations();
+  // rak
+  const R = st.rak, up = UP(), rx = R.x - 52, rh = 28 * up.length + 12, ry = 296 - rh;
+  glow('rak', R.x, 58);
+  rr(rx, ry, 104, rh, 5, '#b07a45', '#7a4f26', 2);
+  up.forEach((p, i) => {
+    const sy = ry + 8 + i * 28;
+    rr(rx + 5, sy + 22, 94, 4, 2, '#7a4f26');
+    const n = Math.min(S.stock[p.id], 6);
+    for (let q = 0; q < n; q++) emo(p.e, rx + 16 + q * 14, sy + 20, 15);
+    if (S.stock[p.id] === 0) txt('habis', rx + 52, sy + 16, 10, '#dc2626', true);
+    else if (S.stock[p.id] > 6) txt('+' + (S.stock[p.id] - 6), rx + 92, sy + 8, 9, '#7a4f26', true);
+  });
+  label('rak', R.x, R.l);
+  // meja packing
+  const M = st.meja;
+  glow('meja', M.x, 62);
+  rr(M.x - 58, 258, 116, 12, 4, '#c28a52', '#8a5a2b', 2);
+  ln(M.x - 50, 270, M.x - 50, 296, 5, '#8a5a2b'); ln(M.x + 50, 270, M.x + 50, 296, 5, '#8a5a2b');
+  circ(M.x - 36, 248, 10, '#efe0b0', '#c9b57a', 2); circ(M.x - 36, 248, 4, '#c28a52');
+  parcelBox(M.x - 8, 236, 40, 22); ln(M.x + 38, 242, M.x + 38, 258, 3, '#2563eb');
+  if (S.orders.length) emo('📝', M.x + 10, 224 + Math.sin(now / 300) * 2, 16);
+  label('meja', M.x, M.l);
+  // iPad
+  const I = {x:390};
+  rr(I.x - 40, 262, 80, 10, 4, '#8d6a4a', '#5a4130', 2);
+  ln(I.x - 32, 272, I.x - 32, 296, 5, '#5a4130'); ln(I.x + 32, 272, I.x + 32, 296, 5, '#5a4130');
+  const pulse = S.chats.length ? (Math.sin(now / 180) > 0 ? '#93c5fd' : '#60a5fa') : '#bcd7f5';
+  rr(I.x - 20, 226, 40, 34, 4, '#222'); rr(I.x - 17, 229, 34, 28, 2, pulse);
+  ln(I.x - 11, 238, I.x + 5, 238, 3, 'rgba(255,255,255,.8)'); ln(I.x - 11, 246, I.x + 11, 246, 3, 'rgba(255,255,255,.6)');
+  if (S.chats.length) {
+    const r = 14 + (now / 25 % 18);
+    ctx.beginPath(); ctx.arc(I.x + 24, 218, r, 0, 7); ctx.strokeStyle = 'rgba(220,38,38,' + (1 - (r - 14) / 18) * 0.6 + ')'; ctx.lineWidth = 2; ctx.stroke();
+    badge(I.x + 24, 218, S.chats.length);
+  }
+  // paket siap kirim
+  const O = st.outbox;
+  glow('outbox', O.x, 56);
+  rr(O.x - 46, 262, 92, 34, 5, '#a3b18a', '#6b7a55', 2);
+  for (let i = 0; i < Math.min(S.outbox.length, 6); i++) parcelBox(O.x - 40 + (i % 3) * 28, 246 - Math.floor(i / 3) * 16, 26, 16);
+  if (S.outbox.length) badge(O.x + 44, 244, S.outbox.length, '#16a34a');
+  label('outbox', O.x, O.l);
+}
+function drawKurirZone() {
+  if (!u('pickup')) return;
+  const K = stations().kurir;
+  glow('kurir', K.x, 60);
+  ctx.setLineDash([6, 5]); rr(K.x - 40, 308, 170, 22, 6, 'rgba(250,204,21,.22)', '#eab308', 2); ctx.setLineDash([]);
+  ln(K.x - 36, 296, K.x - 36, 266, 4, '#7a5230'); rr(K.x - 62, 252, 52, 18, 4, '#fde047', '#a16207', 2); txt('KURIR', K.x - 36, 265, 10, '#713f12', true);
+  S.couriers.forEach((c, i) => {
+    const cx = K.x + 40 + i * 66, cy = FY + 4;
+    bike(cx, cy, ['#16a34a', '#2563eb', '#dc2626', '#9333ea'][i % 4], i);
+    txt(c.name, cx, cy - 36, 9, '#2b2118', true);
+    ctx.fillStyle = '#eadfce'; ctx.fillRect(cx - 18, cy + 12, 36, 4);
+    ctx.fillStyle = c.wait < 10 ? '#dc2626' : '#16a34a'; ctx.fillRect(cx - 18, cy + 12, 36 * clamp(c.wait / 45, 0, 1), 4);
+  });
+  label('kurir', K.x + 40, K.l);
+}
+function drawAgen() {
+  const A = stations().agen, closedA = S.t >= DAY * AGEN_CLOSE;
+  glow('agen', A.x, 60);
+  rr(1440, 150, 200, 146, 6, '#fff4e0', '#c9a979', 2);
+  for (let i = 0; i < 8; i++) rr(1440 + i * 25, 150, 25, 22, 0, i % 2 ? '#ef4444' : '#fff');
+  rr(1475, 176, 130, 18, 4, '#2563eb'); txt('AGEN PAKET', 1540, 190, 12, '#fff', true);
+  for (let i = 0; i < 3; i++) parcelBox(1560 + i * 24, 210, 22, 16);
+  person(1560, FY, {s:0.9, shirt:'#2563eb', cap:'#2563eb', seed:3, f:-1});
+  rr(1480, 268, 100, 30, 4, '#a1887f', '#6d4c41', 2);
+  const cols = ['#e91e63', '#009688', '#795548', '#3f51b5', '#ff9800', '#607d8b'];
+  for (let i = 0; i < S.queue; i++) person(1445 - i * 30, FY - (i % 2) * 2, {s:0.9, shirt:cols[i % 6], hair:'#222', seed:i * 2, f:1});
+  if (S.queue) txt('antrean ' + S.queue, 1400, 346, 10, '#37474f', true);
+  if (closedA) { ctx.fillStyle = 'rgba(80,80,80,.65)'; ctx.fillRect(1440, 172, 200, 124); txt('TUTUP', 1540, 240, 22, '#fff', true); }
+  label('agen', A.x, A.l);
+  if (S.agenWait > 0) { rr(A.x - 30, 262, 60, 8, 4, '#eadfce'); rr(A.x - 30, 262, 60 * clamp(1 - S.agenWait / S.agenMax, 0, 1), 8, 4, '#16a34a'); }
+}
+function drawGround() {
+  ctx.fillStyle = '#8bc34a'; ctx.fillRect(0, 288, W, 12);
+}
+function drawFxAll(dt) {
+  dust.forEach(d => { d.t += dt; circ(d.x, d.y - d.t * 14, 3 + d.t * 6, 'rgba(160,140,110,' + Math.max(0, 0.4 - d.t) + ')'); });
+  dust = dust.filter(d => d.t < 0.4);
+  fx.forEach(e => {
+    e.t += dt;
+    if (e.t < 0) return;
+    ctx.globalAlpha = clamp(1.4 - e.t, 0, 1);
+    txt(e.text, e.x, e.y - e.t * 34, 14, e.col, true);
+    ctx.globalAlpha = 1;
+  });
+  fx = fx.filter(e => e.t < 1.4);
+}
+function drawPlayer() {
+  const pl = S.pl;
+  person(pl.x, FY, {shirt:'#f97316', hair:'#2b1d12', bag:'#2563eb', apron:'#fff3e0', f:pl.f || 1, ph:pl.ph || 0, mv:pl.mv, carry:S.hand.length});
+  const ids = Object.keys(S.carry).filter(k => S.carry[k] > 0);
+  if (ids.length) {
+    const n = carryTotal(), w = 24 + (n - 1) * 14;
+    rr(pl.x - w / 2, FY - 80, w, 20, 8, 'rgba(255,255,255,.92)', '#d9c7ad', 1);
+    let ex = pl.x - (n - 1) * 7;
+    ids.forEach(id => { for (let i = 0; i < S.carry[id]; i++) { emo(PID[id].e, ex, FY - 65, 13); ex += 14; } });
+  }
+}
+function drawHintArrow() {
+  const t = hintTarget();
+  if (!t || near === t || S.day > 4) return;
+  const st = stations()[t];
+  if (!st) return;
+  const x = t === 'agen' ? st.x : st.x, y = 100 + Math.sin(performance.now() / 200) * 5;
+  poly([x - 10, y, x + 10, y, x, y + 14], '#f97316');
+}
+function drawOverlay() {
+  const f = S.t / DAY;
+  let a = 0, c = '255,140,30';
+  if (f > 0.65) a = Math.min(0.3, (f - 0.65) * 0.9);
+  else if (f < 0.1) { a = (0.1 - f) * 1.5; c = '255,215,150'; }
+  if (a > 0) { ctx.fillStyle = 'rgba(' + c + ',' + a + ')'; ctx.fillRect(0, 0, W, H); }
+  if (S.ev === 'hujan') {
+    ctx.fillStyle = 'rgba(70,90,130,.18)'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1;
+    const now = performance.now();
+    for (let i = 0; i < 40; i++) { const x = (i * 53 + now / 3) % W, y = (i * 37 + now / 1.5) % H; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 9); ctx.stroke(); }
+  }
+}
+function draw(dt) {
+  const f = S.t / DAY;
+  ctx.clearRect(0, 0, W, H);
+  drawSky(f);
+  ctx.save(); ctx.translate(-Math.round(cam), 0);
+  // tanah dan jalan
+  ctx.fillStyle = '#8bc34a'; ctx.fillRect(cam, 280, W, 20);
+  drawDesa();
+  drawKios(f);
+  ctx.fillStyle = '#d8c3a0'; ctx.fillRect(cam, 300, W, 60);
+  ctx.fillStyle = '#c4ad86'; ctx.fillRect(cam, 330, W, 30);
+  ctx.fillStyle = 'rgba(0,0,0,.06)'; for (let x = Math.floor(cam / 40) * 40; x < cam + W + 40; x += 40) ctx.fillRect(x, 336 + (x / 40 % 3) * 6, 14, 3);
+  ctx.fillStyle = '#e0c498'; ctx.fillRect(-30, 296, 650, 8); // lantai kios di atas jalan
+  const mx = ((performance.now() / 8) % (WORLD + 300)) - 150; bike(mx, 340, '#e11d48', 9);
+  vil.forEach((v, i) => person(v.x, FY - 8, {s:0.85, shirt:v.shirt, hair:'#222', f:v.dir, ph:v.ph, mv:1, seed:i}));
+  drawKurirZone();
+  drawAgen();
+  drawPlayer();
+  drawHintArrow();
+  drawFxAll(dt || 0.016);
+  ctx.restore();
+  drawOverlay();
+}
+
+/* ----- Tombol aksi ----- */
+function lacking(o) {
+  const out = [];
+  o.items.forEach(i => {
+    const have = (S.carry[i.p.id] || 0) + (pk && pk.oid === o.id ? (pk.box[i.p.id] || 0) : 0);
+    if (have < i.q) out.push((i.q - have) + '× ' + i.p.e + ' ' + i.p.n);
+  });
+  return out;
+}
+function hintTarget() {
+  if (S.hand.length) return 'agen';
+  if (S.outbox.length) return u('pickup') ? 'kurir' : 'outbox';
+  
+  if (S.orders.length) return lacking(S.orders[0]).length ? 'rak' : 'meja';
+  return null;
+}
+function nextHint() {
+  if (S.hand.length) return 'Paket di tangan. Jalan ke KANAN lewat jalan kampung sampai AGEN EKSPEDISI, lalu antri.';
+  if (S.outbox.length) return u('pickup') ? 'Paket siap. Ke ZONA KURIR (di kanan kios), serahkan ke kurir.' : 'Paket siap. Ambil di rak kirim (ujung kanan kios), lalu antar ke agen di kanan jauh.';
+  if (S.chats.length && !S.orders.length) return 'Ada chat masuk. Buka HP (tombol 📱) dan balas pembeli, di mana pun kamu berada.';
+  if (S.orders.length) {
+    const l = lacking(S.orders[0]);
+    if (l.length) return 'Pesanan ' + S.orders[0].name + ': ke RAK, ambil ' + l.join(', ') + '.';
+    return 'Barang sudah lengkap. Ke MEJA PACKING, masukkan ke kotak, pilih kemasan, selesai.';
+  }
+  return S.day === 1 ? 'Hari pertama: tunggu chat pertama masuk sebentar, lalu buka HP lewat tombol 📱.' : 'Belum ada pesanan. Tunggu chat masuk atau cek HP.';
+}
+function actLabel() {
+  if (!near) return null;
+  if (near === 'rak') return '🗄️ Ambil barang dari rak';
+  if (near === 'meja') return '🧰 Packing' + (S.orders.length ? ' (' + S.orders.length + ' pesanan)' : '');
+  if (near === 'outbox') return '📦 Ambil paket siap kirim (' + S.outbox.length + ')';
+  if (near === 'kurir') return S.couriers.length ? '🛵 Serahkan ke ' + S.couriers[0].name + ' (' + S.outbox.length + ' paket)' : '🛵 Belum ada kurir';
+  if (near === 'agen') {
+    if (S.t >= DAY * AGEN_CLOSE) return '🏪 Agen sudah tutup';
+    if (S.agenWait > 0) return '⏳ Antri... ' + Math.ceil(S.agenWait) + ' dtk';
+    return '🏪 Antri dan serahkan paket (' + S.hand.length + ')';
+  }
+  return null;
+}
+function updateAct() {
+  const hp = $('#bHp');
+  if (hp) { hp.textContent = '📱' + (S.chats.length ? ' ' + S.chats.length : ''); hp.className = S.chats.length ? 'ping' : ''; }
+  const b = $('#act'), l = actLabel();
+  if (b) { b.disabled = !l; b.textContent = l || 'Dekati sesuatu'; }
+  const s = $('#status');
+  if (s) {
+    const c = Object.keys(S.carry).filter(k => S.carry[k] > 0).map(k => S.carry[k] + '× ' + PID[k].e).join(' ');
+    s.innerHTML = '<div class="banner" style="margin:0 0 6px">👉 ' + nextHint() + '</div>🎒 ' + (c || 'kosong') + ' (' + carryTotal() + '/' + CARRY + ') · 📦 di tangan ' + S.hand.length + '/' + HAND + ' · rak kirim ' + S.outbox.length;
+  }
+}
+function doAct() {
+  if (!near || S.phase !== 'jual' || padOpen || rakOpen || packOpen) return;
+  if (near === 'rak') openRak();
+  else if (near === 'meja') openPack();
+  else if (near === 'outbox') takeOutbox();
+  else if (near === 'kurir') serveCourier();
+  else if (near === 'agen') startAgen();
+}
+function takeOutbox() {
+  if (!S.outbox.length) return toast('Belum ada paket siap kirim.');
+  if (u('pickup')) return toast('Kurir jemput: serahkan lewat zona kurir di kanan kios.');
+  const free = HAND - S.hand.length;
+  if (free <= 0) return toast('Tanganmu penuh (maks ' + HAND + ' paket).');
+  const n = Math.min(free, S.outbox.length);
+  S.hand.push(...S.outbox.splice(0, n));
+  toast('📦 Ambil ' + n + ' paket. Antar ke agen di kanan jauh!');
+  updateAct(); renderOrds();
+}
+function startAgen() {
+  if (S.t >= DAY * AGEN_CLOSE) return toast('Agen sudah tutup. Paket telat besok.', 'bad');
+  if (!S.hand.length) return toast('Kamu belum bawa paket.');
+  if (S.agenWait > 0) return;
+  S.agenMax = S.agenWait = S.queue * 1.3 + 1.2;
+  toast('Antri di agen...');
+  updateAct();
+}
+function deliver(p) {
+  S.money += p.gain; S.sold++; rate(p.r, p.why);
+  addFx(S.pl.x, FY - 70, (p.gain >= 0 ? '+' : '') + fmt(p.gain), p.gain >= 0 ? '#16a34a' : '#dc2626', fx.length * 0.15);
+  if (p.r >= 4) addFx(S.pl.x + 24, FY - 80, '⭐', '#f59e0b', fx.length * 0.15);
+}
+function serveCourier() {
+  if (!S.couriers.length) return toast('Belum ada kurir yang datang.');
+  if (!S.outbox.length) return toast('Belum ada paket siap kirim.');
+  const c = S.couriers.shift(), n = S.outbox.length;
+  S.outbox.splice(0).forEach(deliver);
+  toast('🛵 ' + c.name + ' membawa ' + n + ' paket', 'good');
+  updateAct(); renderOrds(); hud();
+}
+
+/* ================= iPad ================= */
+function openPad() { if (S.phase !== 'jual' || padOpen || rakOpen || packOpen) return; padOpen = true; padTab = 'home'; renderPad(); }
+function renderPad() {
+  const m = $('#modal');
+  m.hidden = false;
+  const apps = [['chat','💬','Chat', S.chats.length], ['pesanan','📋','Pesanan', S.orders.length], ['stok','🛒','Kulakan'], ['harga','🏷️','Harga'], ['upgrade','🔧','Upgrade'], ['live','🔴','Live'], ['cerita','📖','Dina']];
+  let body, title = '';
+  if (padTab === 'home') {
+    body = '<div class="apps">' + apps.map(a => '<button onclick="setPad(\'' + a[0] + '\')"><span class="ic">' + a[1] + (a[3] ? '<b>' + a[3] + '</b>' : '') + '</span>' + a[2] + '</button>').join('') + '</div>' +
+      '<p class="mute" style="text-align:center">HP bisa dibuka di mana saja. Waktu tetap jalan, jadi jangan kelamaan.</p>';
+  } else {
+    title = apps.find(a => a[0] === padTab)[2];
+    body = padTab === 'chat' ? chatsHTML() : padTab === 'pesanan' ? ordersHTML() : padTab === 'stok' ? bodyKulakan() : padTab === 'harga' ? bodyHarga() : padTab === 'upgrade' ? bodyUpgrade() : padTab === 'live' ? liveHTML() : bodyCerita();
+  }
+  m.innerHTML = '<div class="sheet"><div class="phone"><div class="pbar"><span>' + clockTxt() + '</span><span>Tokoku 📶 🔋</span></div>' +
+    '<div class="ptitle">' + (padTab === 'home' ? '' : '<button class="back" onclick="setPad(\'home\')">‹ Home</button>') + '<b>' + title + '</b></div>' +
+    '<div id="padBody" class="pbody">' + body + '</div></div>' +
+    '<button class="big" onclick="closePad()">Simpan HP</button></div>';
+}
+function setPad(t) { padTab = t; renderPad(); }
+function closePad() { if (live) return toast('Selesaikan live dulu!'); closeModal(); updateAct(); }
+
+const TYPE = {ready:'Kak Ready', tawar:'Tawar Terus', paket:'Paket Mana', retur:'Retur Tapi Pakai', grosir:'Reseller'};
+function chatsHTML() {
+  return S.chats.length ? S.chats.map(c =>
+    '<div class="card"><div class="who">' + c.name + ' · ' + TYPE[c.type] + '</div>' +
+    '<div class="msg">' + msg(c) + '</div>' +
+    '<div class="pat"><i id="pat' + c.id + '" style="width:' + Math.max(0, c.pat) + '%"></i></div>' +
+    '<div class="opts">' + choices(c).map((o, i) => '<button onclick="ch(' + c.id + ',' + i + ')">' + o.t + '</button>').join('') + '</div></div>'
+  ).join('') : '<div class="empty">Belum ada chat masuk. Sabar ya...</div>';
+}
+function ordersHTML() {
+  return (S.orders.length ? S.orders.map(o =>
+    '<div class="prow"><div class="n"><b>' + o.name + '</b><br>' + itemsTxt(o.items) + '<br><small>' + fmt(o.price) + '</small></div></div>').join('')
+    : '<div class="empty">Belum ada pesanan. Balas chat pembeli dulu.</div>') +
+    '<p class="mute">Ambil barangnya di rak, lalu bawa ke meja packing.</p>';
+}
+function renderOrds() {
+  const el = $('#ords');
+  if (!el) return;
+  el.innerHTML = '<div class="mute">📋 Pesanan aktif (ambil di rak, packing di meja)</div>' +
+    (S.orders.length ? S.orders.map(o => '<div class="ord"><b>' + o.name + '</b>: ' + itemsTxt(o.items) + ' · ' + fmt(o.price) + '</div>').join('') : '<div class="ord">Belum ada. Buka HP untuk cek chat pembeli.</div>');
+  updateAct();
+}
+function bars() {
+  S.chats.forEach(c => {
+    const el = $('#pat' + c.id);
+    if (el) {
+      el.style.width = Math.max(0, c.pat) + '%';
+      el.style.background = c.pat < 30 ? 'var(--bad)' : c.pat < 60 ? '#f59e0b' : 'var(--good)';
+    }
+  });
+}
+
+/* ================= Pembeli ================= */
+function pickType() {
+  const ratio = UP().reduce((a, p) => a + S.price[p.id] / p.base, 0) / UP().length;
+  const w = {ready:0.5, tawar:S.day >= 2 ? 0.27 + clamp(ratio - 1, 0, 0.5) + (S.ev === 'kembar' ? 0.15 : 0) : 0, paket:S.day >= 3 ? 0.12 : 0, grosir:(lvl() >= 2 || S.day >= 5) ? 0.1 : 0};
+  const tot = Object.values(w).reduce((a, b) => a + b, 0);
+  let r = Math.random() * tot;
+  for (const k in w) { r -= w[k]; if (r <= 0) return k; }
+  return 'ready';
+}
+function pickProduct() {
+  const pl = UP(), w = pl.map(p => Math.pow(p.base / S.price[p.id], 2) * (S.stock[p.id] > 0 ? 1 : 0.5));
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < pl.length; i++) { r -= w[i]; if (r <= 0) return pl[i]; }
+  return pl[0];
+}
+function genItems(type) {
+  if (type === 'grosir') return [{p:pickProduct(), q:5}];
+  const items = [{p:pickProduct(), q:Math.random() < 0.25 ? 2 : 1}];
+  if (Math.random() < 0.2) {
+    const p2 = pickProduct();
+    if (p2.id !== items[0].p.id) items.push({p:p2, q:1});
+  }
+  return items;
+}
+function spawn(type, forced) {
+  type = type || pickType();
+  const items = forced || (type === 'paket' ? [] : type === 'retur' ? [{p:pickProduct(), q:1}] : genItems(type));
+  S.chats.push({id:S.nid++, type, items, name:pick(NAMES), pat:100, rate:100 / (type === 'retur' ? 60 : 50)});
+}
+function stockLine(c) { return c.items.map(i => i.p.e + ' rak ' + S.stock[i.p.id]).join(', '); }
+function msg(c) {
+  const it = itemsTxt(c.items);
+  if (c.type === 'ready') return 'Kak, ' + it + ' ready?<br><small>(' + stockLine(c) + ')</small>';
+  if (c.type === 'tawar') return 'Kak, ' + it + ' totalnya ' + fmt(priceOf(c.items)) + '. Bisa kurang? Aku langganan nih<br><small>(' + stockLine(c) + ')</small>';
+  if (c.type === 'grosir') return 'Kak, mau ambil ' + it + ' buat dijual lagi. Harga reseller berapa?<br><small>(' + stockLine(c) + ')</small>';
+  if (c.type === 'paket') return 'Kak paketku mana?? Udah 2 hari belum sampai!';
+  return 'Kak aku mau retur, ' + c.items[0].p.n + '-nya udah dipakai tapi nggak cocok 📸';
+}
+function makeOrder(c, disc, items) {
+  items = items || c.items;
+  const price = Math.max(1, Math.round(priceOf(items) - disc));
+  S.orders.push({id:S.nid++, name:c.name, items:items.map(i => ({p:i.p, q:i.q})), price});
+  toast('🛒 ' + c.name + ' checkout ' + itemsTxt(items));
+  if (ctx && worldOn) addFx(S.pl.x, FY - 80, '🛒 +1 pesanan', '#f97316');
+}
+function lose(c, why) { S.lost++; toast(c.name + ' ' + why); }
+function stockOK(items) { return items.every(i => S.stock[i.p.id] >= i.q); }
+
+function choices(c) {
+  const tot = priceOf(c.items);
+  if (c.type === 'ready') return [
+    {t:'Ready kak, silakan checkout 🙏 (cepat)', f:() => makeOrder(c, 0)},
+    {t:'Cek stok dulu ya kak (aman, tapi pembeli bisa nggak sabar)', f:() => {
+      if (Math.random() < 0.2) return lose(c, 'nggak sabar nunggu dan pergi');
+      if (stockOK(c.items)) return makeOrder(c, 0);
+      const ad = c.items.map(i => ({p:i.p, q:Math.min(i.q, S.stock[i.p.id])})).filter(i => i.q > 0);
+      if (ad.length && Math.random() < 0.7) { makeOrder(c, 0, ad); toast('Stok kurang, ' + c.name + ' ambil yang ada'); }
+      else lose(c, 'batal karena stok kurang');
+    }},
+    {t:'Maaf kak, lagi kosong', f:() => lose(c, 'cari toko lain')}
+  ];
+  if (c.type === 'tawar') {
+    const d1 = Math.max(1, Math.round(tot * 0.04)), d2 = Math.max(2, Math.round(tot * 0.12));
+    return [
+      {t:'Kasih voucher ' + fmt(d1), f:() => Math.random() < 0.7 ? makeOrder(c, d1) : lose(c, 'masih nawar ke toko sebelah')},
+      {t:'Boleh, potong ' + fmt(d2) + ' deh', f:() => makeOrder(c, d2)},
+      {t:'Maaf kak harga pas 🙏', f:() => Math.random() < 0.4 ? makeOrder(c, 0) : lose(c, 'pergi karena harga')}
+    ];
+  }
+  if (c.type === 'grosir') return [
+    {t:'Harga reseller -10%', f:() => Math.random() < 0.7 ? makeOrder(c, tot * 0.1) : lose(c, 'minta lebih murah, nggak jadi')},
+    {t:'Hemat -20% deh kak', f:() => makeOrder(c, tot * 0.2)},
+    {t:'Harga normal ya kak', f:() => Math.random() < 0.2 ? makeOrder(c, 0) : lose(c, 'cari supplier lain')}
+  ];
+  if (c.type === 'paket') return [
+    {t:'Cek resi, kirim update + minta maaf', f:() => rate(5, c.name + ' tenang setelah dikasih update')},
+    {t:'Itu salah kurirnya kak', f:() => rate(3, c.name + ' kurang puas')},
+    {t:'(abaikan)', f:() => rate(1, c.name + ' kesal dan kasih bintang 1')}
+  ];
+  return [
+    {t:u('cctv') ? 'Tunjukkan rekaman CCTV, tolak sopan' : 'Periksa foto, tolak dengan sopan',
+     f:() => Math.random() < (u('cctv') ? 0.9 : 0.55) ? rate(4, c.name + ' protes tapi nerima') : rate(2, c.name + ' kecewa')},
+    {t:'Terima retur', f:() => { S.money -= c.items[0].p.base * 0.5; rate(5, c.name + ' puas, tapi untung berkurang'); }},
+    {t:'Balas ketus', f:() => rate(1, c.name + ' lapor ke platform')}
+  ];
+}
+function ch(id, i) {
+  const c = S.chats.find(x => x.id === id);
+  if (!c) return;
+  S.chats = S.chats.filter(x => x !== c);
+  spend(0.6);
+  choices(c)[i].f();
+  hud();
+  renderPad(); renderOrds();
+}
+
+/* ================= Loop waktu ================= */
+function tick() {
+  if (S.phase !== 'jual') return;
+  if (rakOpen || packOpen) return; /* waktu berhenti saat di rak atau meja packing */
+  const dt = 0.1;
+  S.t += dt;
+  spend(12 * dt / DAY);
+  let changed = false;
+  const slow = (u('wifi') ? 0.75 : 1) * (S.energy < 20 ? 1.3 : 1);
+  S.chats.forEach(c => c.pat -= c.rate * slow * dt);
+  S.chats.filter(c => c.pat <= 0).forEach(c => {
+    S.chats = S.chats.filter(x => x !== c);
+    if (c.type === 'paket') rate(1, c.name + ': paket nggak dibalas');
+    else if (c.type === 'retur') rate(1, c.name + ': komplain nggak dibalas');
+    else lose(c, 'pergi (telat dibalas)');
+    changed = true;
+  });
+  const dv = S.deliv.filter(d => d.when === 'siang' && d.day === S.day && S.t >= DAY * 0.4);
+  if (dv.length) {
+    dv.forEach(d => S.stock[d.pid] += d.q);
+    S.deliv = S.deliv.filter(d => !dv.includes(d));
+    toast('⚡ Stok kilat sudah sampai di rak!', 'good');
+    changed = true;
+  }
+  S.spawnT -= dt;
+  if (S.spawnT <= 0) {
+    if (S.chats.length >= MAXCHAT) S.spawnT = 2;
+    else {
+      if (S.first) { S.first = false; spawn('ready', [{p:PID.kaos, q:1}]); }
+      else spawn();
+      const m = (u('ring') ? 0.8 : 1) * (S.ev === 'hujan' ? 0.8 : 1) * (S.ev === 'kembar' ? 0.6 : 1);
+      const early = S.day <= 2 ? 1.35 : 1;
+      S.spawnT = (17 + Math.random() * 7) * m * early * (DAY / 240) * clamp(1 - (avg() - 3.5) * 0.12, 0.75, 1.2);
+      changed = true;
+    }
+  }
+  if (!S.re && S.t >= S.returAt) { S.re = true; spawn('retur'); changed = true; }
+  /* kurir antri */
+  if (u('pickup')) {
+    while (S.ci < S.csched.length && S.t >= S.csched[S.ci]) {
+      S.ci++;
+      if (S.couriers.length < 3) { S.couriers.push({id:S.nid++, name:pick(COUR), wait:45}); toast('🛵 Kurir datang dan menunggu di depan kios'); }
+    }
+    if (S.couriers.length) {
+      S.couriers[0].wait -= dt;
+      if (S.couriers[0].wait <= 0) { const c = S.couriers.shift(); toast('🛵 ' + c.name + ' pergi karena kelamaan nunggu', 'bad'); changed = true; }
+    }
+  }
+  /* antrean agen */
+  S.queueT -= dt;
+  if (S.queueT <= 0) {
+    S.queueT = 12 + Math.random() * 6;
+    const mx = S.ev === 'kurir' ? 6 : 4;
+    S.queue = clamp(S.queue + (Math.random() < 0.5 ? -1 : 1), 0, mx);
+  }
+  if (S.agenWait > 0) {
+    if (near === 'agen') {
+      S.agenWait -= dt;
+      if (S.agenWait <= 0) {
+        S.agenWait = 0;
+        const n = S.hand.length;
+        S.hand.splice(0).forEach(deliver);
+        toast('🏪 ' + n + ' paket diserahkan ke agen', 'good');
+        renderOrds();
+      }
+      updateAct();
+    } else { S.agenWait = 0; toast('Kamu pergi dari antrean.', 'bad'); updateAct(); }
+  }
+  if (!S.agenWarned && S.t >= DAY * (AGEN_CLOSE - 0.1)) { S.agenWarned = true; toast('⏰ Agen tutup sebentar lagi!', 'bad'); }
+  if (S.t >= DAY) { endDay(); return; }
+  if (padOpen && !live) { if (changed) renderPad(); else if (padTab === 'chat') bars(); }
+  if (changed) renderOrds();
+  hud();
+}
+
+/* ================= Rak ================= */
+function openRak() { rakOpen = true; renderRak(); }
+function renderRak() {
+  const m = $('#modal');
+  m.hidden = false;
+  m.innerHTML = '<div class="sheet"><h3>🗄️ Rak barang</h3><p class="mute">Tap untuk ambil barang (maks ' + CARRY + ' sekaligus). Waktu berhenti selama kamu di sini.</p>' +
+    '<div class="grid">' + UP().map(p => {
+      const c = S.carry[p.id] || 0;
+      return '<div class="tile ' + (c ? 'on' : '') + '"><button class="tbtn" ' + (S.stock[p.id] <= 0 || carryTotal() >= CARRY ? 'disabled' : '') + ' onclick="takeItem(\'' + p.id + '\')">' +
+        '<span style="font-size:24px">' + p.e + '</span><br>' + p.n + '<br><small>rak: ' + S.stock[p.id] + '</small>' +
+        (c ? '<span class="badge">×' + c + '</span>' : '') + '</button>' +
+        (c ? '<button class="minus" onclick="putItem(\'' + p.id + '\')">−</button>' : '') + '</div>';
+    }).join('') + '</div>' +
+    '<div class="hint" style="margin-top:14px">Dibawa: ' + carryTotal() + '/' + CARRY + '</div>' +
+    '<div class="orders-in-sheet">' + (S.orders.length ? S.orders.map(o => '<div class="ord"><b>' + o.name + '</b>: ' + itemsTxt(o.items) + '</div>').join('') : '<div class="hint">Belum ada pesanan.</div>') + '</div>' +
+    '<button class="big" onclick="closeRak()">Selesai</button></div>';
+}
+function takeItem(id) { if (S.stock[id] <= 0 || carryTotal() >= CARRY) return; S.stock[id]--; S.carry[id] = (S.carry[id] || 0) + 1; renderRak(); }
+function putItem(id) { if (!S.carry[id]) return; S.carry[id]--; S.stock[id]++; renderRak(); }
+function closeRak() { closeModal(); updateAct(); }
+
+/* ================= Packing ================= */
+const needRank = o => Math.max(...o.items.map(i => PK[i.p.pk].r));
+const needLab = () => u('printer') ? 0 : (S.ev === 'listrik' ? 5 : 3);
+const pkCost = k => Math.round(PK[k].c * (u('lakban') ? 0.6 : 1) * 10) / 10;
+
+function openPack() { packOpen = true; pk = {oid:null, box:{}, pk:null, lab:0}; renderPack(); }
+function renderPack() {
+  const m = $('#modal');
+  m.hidden = false;
+  if (!pk.oid) {
+    m.innerHTML = '<div class="sheet"><h3>🧰 Meja packing</h3><p class="mute">Pilih pesanan yang mau dipacking.</p>' +
+      (S.orders.length ? S.orders.map(o =>
+        '<div class="prow"><div class="n"><b>' + o.name + '</b><br>' + itemsTxt(o.items) + '<br><small>' + fmt(o.price) + '</small></div><button onclick="pickOrder(' + o.id + ')">Pilih</button></div>').join('')
+        : '<div class="empty">Belum ada pesanan. Buka iPad untuk balas chat.</div>') +
+      '<div class="row"><button class="ghost" onclick="closePack()">Tutup</button></div></div>';
+    return;
+  }
+  const o = S.orders.find(x => x.id === pk.oid);
+  if (!o) { pk.oid = null; return renderPack(); }
+  const need = needRank(o), nl = needLab();
+  const boxTotal = Object.values(pk.box).reduce((a, b) => a + b, 0);
+  const carried = Object.keys(S.carry).filter(k => S.carry[k] > 0);
+  m.innerHTML =
+    '<div class="sheet"><h3>🧰 Pesanan ' + o.name + '</h3>' +
+    '<p><b>' + itemsTxt(o.items) + '</b> · ' + fmt(o.price) + '</p>' +
+    '<p class="mute">1. Masukkan barang yang kamu bawa ke kotak</p>' +
+    (lacking(o).length ? '<div class="banner">🗄️ Belum lengkap. Tutup, jalan ke rak, ambil: <b>' + lacking(o).join(', ') + '</b></div>' : '') +
+    (carried.length ? '<div class="grid">' + carried.map(id =>
+      '<div class="tile"><button class="tbtn" onclick="toBox(\'' + id + '\')"><span style="font-size:24px">' + PID[id].e + '</span><br>' + PID[id].n + '<br><small>dibawa ×' + S.carry[id] + '</small></button></div>').join('') + '</div>'
+      : '<div class="hint">Kamu nggak bawa barang. Ambil dulu dari rak.</div>') +
+    '<p class="mute" style="margin-top:12px">Isi kotak:</p>' +
+    (boxTotal ? '<div class="grid">' + Object.keys(pk.box).filter(k => pk.box[k] > 0).map(id =>
+      '<div class="tile on"><button class="tbtn" onclick="fromBox(\'' + id + '\')"><span style="font-size:24px">' + PID[id].e + '</span><br>' + PID[id].n + '<br><small>tap untuk keluarkan</small><span class="badge">×' + pk.box[id] + '</span></button></div>').join('') + '</div>'
+      : '<div class="hint">Kotak masih kosong.</div>') +
+    '<p class="mute" style="margin-top:12px">2. Pilih kemasan</p>' +
+    '<div class="grid3">' + Object.keys(PK).map(k =>
+      '<button class="' + (pk.pk === k ? 'on' : '') + (u('meja') && PK[k].r === need ? ' rec' : '') + '" onclick="choosePk(\'' + k + '\')">' +
+      PK[k].n + '<br><small>' + fmt(pkCost(k)) + '</small></button>').join('') + '</div>' +
+    '<div class="hint">Pecah belah (gelas, serum) butuh bubble wrap. Tas butuh kardus. Barang ringan cukup plastik.' + (u('meja') ? ' Garis hijau = kemasan yang pas.' : '') + '</div>' +
+    '<p class="mute">3. Resi</p>' +
+    (nl === 0 ? '<div class="banner">🖨️ Resi tercetak otomatis ✔</div>'
+      : '<button class="act" ' + (pk.lab >= nl ? 'disabled' : '') + ' onclick="tapLabel()">' + (pk.lab >= nl ? '✔ Resi selesai' : '✍️ Tulis resi manual (' + pk.lab + '/' + nl + ')') + '</button>') +
+    '<div class="row"><button class="ghost" onclick="closePack()">Tutup</button>' +
+    '<button class="ghost" onclick="cancelOrder()">Batalkan</button>' +
+    '<button class="go" ' + (boxTotal && pk.pk && pk.lab >= nl ? '' : 'disabled') + ' onclick="finishPack()">Selesai</button></div>' +
+    (boxTotal && pk.pk && pk.lab >= nl ? '' : '<div class="hint">Tombol Selesai aktif kalau kotak berisi barang, kemasan sudah dipilih, dan resi selesai.</div>') + '</div>';
+}
+function pickOrder(id) { pk.oid = id; pk.box = {}; pk.pk = null; pk.lab = 0; renderPack(); }
+function toBox(id) { if (!S.carry[id]) return; S.carry[id]--; pk.box[id] = (pk.box[id] || 0) + 1; renderPack(); }
+function fromBox(id) { if (!pk.box[id]) return; pk.box[id]--; S.carry[id] = (S.carry[id] || 0) + 1; renderPack(); }
+function choosePk(k) { pk.pk = k; renderPack(); }
+function tapLabel() { pk.lab++; renderPack(); }
+function returnBox() { Object.keys(pk.box).forEach(id => { S.carry[id] = (S.carry[id] || 0) + (pk.box[id] || 0); }); pk.box = {}; }
+function closePack() { if (pk) returnBox(); closeModal(); updateAct(); }
+function cancelOrder() {
+  const o = S.orders.find(x => x.id === pk.oid);
+  returnBox();
+  closeModal();
+  if (o) { S.orders = S.orders.filter(x => x !== o); rate(2, o.name + ' pesanannya dibatalkan'); }
+  renderOrds();
+}
+
+function finishPack() {
+  const o = S.orders.find(x => x.id === pk.oid);
+  if (!o || !pk.pk || pk.lab < needLab()) return;
+  const total = Object.values(pk.box).reduce((a, b) => a + b, 0);
+  if (!total) return;
+  let missing = false, wrong = false, extraCost = 0;
+  o.items.forEach(i => { if ((pk.box[i.p.id] || 0) < i.q) missing = true; });
+  Object.keys(pk.box).forEach(id => {
+    const got = pk.box[id], want = o.items.find(i => i.p.id === id);
+    if (!got) return;
+    if (!want) { wrong = true; extraCost += got * PID[id].cost; }
+    else if (got > want.q) extraCost += (got - want.q) * PID[id].cost;
+  });
+  const pc = pkCost(pk.pk), cr = PK[pk.pk].r, need = needRank(o);
+  let r = 5, why = 'Paket rapi, mantap!', gain = o.price * 0.95 - pc - extraCost;
+  if (missing && wrong) { r = 1; why = 'Barang yang datang salah!'; gain = -pc - extraCost; }
+  else if (missing) { r = 2; why = 'Barang kurang di dalam paket'; gain = -pc - extraCost; }
+  else if (cr < need) {
+    if (need === 2) {
+      if (Math.random() < 0.6) { r = 2; why = 'Barang pecah di jalan'; gain = -pc - extraCost; }
+      else { r = 4; why = 'Selamat sampai, untung nggak pecah'; }
+    } else { r = 3; why = 'Kemasan tipis, barang penyok'; }
+  } else if (extraCost) { why = 'Paket rapi, tapi ada barang kelebihan kirim'; }
+  S.orders = S.orders.filter(x => x !== o);
+  S.outbox.push({id:S.nid++, name:o.name, gain, r, why});
+  pk.box = {};
+  spend(1.5);
+  closeModal();
+  toast('📦 Paket ' + o.name + ' siap di rak kirim');
+  addFx(S.pl.x, FY - 80, '📦 siap!', '#16a34a');
+  renderOrds(); hud();
+}
+
+/* ================= Live TikTok ================= */
+function liveHTML() {
+  if (live) return '<div class="lv"><span id="lvTime"></span><span id="lvCombo"></span><span id="lvEarn"></span></div>' +
+    '<div class="cust" id="lvCust"><div class="want" id="lvWant"></div><div class="pat" style="margin:8px 0 0"><i id="lvPat"></i></div></div>' +
+    '<div class="lgrid">' + UP().map(p => '<button onclick="liveTap(\'' + p.id + '\')">' + p.e + '</button>').join('') + '</div>' +
+    '<p class="mute">Ambil persis pesanan penonton sebelum sabarnya habis. Salah tap memutus combo. 3 beruntun ×1.1, 6 beruntun ×1.2. Chat di toko tetap jalan!</p>';
+  return '<div class="card"><div class="msg"><b>🔴 Live TikTok Tokoku</b><br>Jualan live selama ' + LIVE + ' detik. Penghasilan dari penonton, tanpa mengurangi stok rak. Energi −15%, sekali per hari.</div>' +
+    '<button class="act" ' + (S.energy < 15 || S.liveUsed ? 'disabled' : '') + ' onclick="startLive()">' +
+    (S.liveUsed ? 'Sudah live hari ini' : S.energy < 15 ? 'Energi kurang' : 'Mulai live sekarang') + '</button></div>' +
+    '<p class="mute">Peringatan: chat pembeli di toko tetap berjalan saat kamu live, dan kamu nggak bisa membalas sampai selesai.</p>';
+}
+function startLive() {
+  if (S.energy < 15 || S.liveUsed) return;
+  S.energy -= 15; S.liveUsed = true;
+  live = {t:0, combo:0, best:0, earn:0, served:0, cust:null};
+  newCust();
+  renderPad();
+  liveRender();
+  clearInterval(liveTimer);
+  liveTimer = setInterval(liveTick, 100);
+}
+function newCust() {
+  const n = 1 + Math.floor(Math.random() * 3), need = {};
+  for (let i = 0; i < n; i++) { const p = pick(UP()); if ((need[p.id] || 0) < 2) need[p.id] = (need[p.id] || 0) + 1; }
+  const pm = Math.max(4, 7 - live.served * 0.1);
+  live.cust = {need, got:{}, pat:pm, patMax:pm};
+}
+function liveRender() {
+  if (!live || !$('#lvTime')) return;
+  const c = live.cust, mult = live.combo >= 6 ? 1.2 : live.combo >= 3 ? 1.1 : 1;
+  $('#lvTime').textContent = '⏱ ' + Math.max(0, Math.ceil(LIVE - live.t)) + 's';
+  $('#lvCombo').textContent = 'Combo ' + live.combo + ' (×' + mult + ')';
+  $('#lvEarn').textContent = fmt(live.earn);
+  const parts = [];
+  P.forEach(p => { const n = c.need[p.id] || 0; for (let i = 0; i < n; i++) parts.push(i < (c.got[p.id] || 0) ? '✅' : p.e); });
+  $('#lvWant').textContent = parts.join(' ');
+  $('#lvPat').style.width = Math.max(0, c.pat / c.patMax * 100) + '%';
+}
+function liveTick() {
+  if (!live) return;
+  live.t += 0.1;
+  live.cust.pat -= 0.1;
+  if (live.cust.pat <= 0) { live.combo = 0; newCust(); }
+  if (live.t >= LIVE) return endLive();
+  liveRender();
+}
+function liveTap(id) {
+  if (!live) return;
+  const c = live.cust;
+  if ((c.got[id] || 0) < (c.need[id] || 0)) {
+    c.got[id] = (c.got[id] || 0) + 1;
+    if (P.every(p => (c.got[p.id] || 0) >= (c.need[p.id] || 0))) {
+      const mult = live.combo >= 6 ? 1.2 : live.combo >= 3 ? 1.1 : 1;
+      let profit = 0;
+      P.forEach(p => profit += (c.need[p.id] || 0) * (S.price[p.id] - p.cost));
+      live.earn += Math.round(profit * 0.3 * mult * 10) / 10 + (live.combo >= 5 ? c.pat * 0.1 : 0);
+      live.combo++; live.served++;
+      live.best = Math.max(live.best, live.combo);
+      newCust();
+    }
+  } else {
+    live.combo = 0;
+    const el = $('#lvCust');
+    if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  }
+  liveRender();
+}
+function endLive() {
+  clearInterval(liveTimer);
+  if (!live) return;
+  S.money += live.earn;
+  toast('🔴 Live selesai: ' + live.served + ' penonton beli, +' + fmt(live.earn) + ' (combo terbaik ' + live.best + ')', 'good');
+  live = null;
+  hud();
+  if (padOpen) renderPad();
+}
+
+/* ================= Akhir hari dan malam ================= */
+function endDay() {
+  clearInterval(timer);
+  if (live) endLive();
+  closeModal();
+  stopWorld();
+  Object.keys(S.carry).forEach(id => { S.stock[id] += S.carry[id]; });
+  S.carry = {};
+  S.orders.forEach(o => rate(2, o.name + ': pesanan telat dikirim'));
+  const undelivered = S.outbox.length + S.hand.length;
+  for (let i = 0; i < undelivered; i++) rate(2, 'Paket telat sampai ke ekspedisi');
+  S.lost += S.chats.length;
+  S.orders = []; S.chats = []; S.outbox = []; S.hand = []; S.couriers = [];
+  showNight();
+}
+function showNight() {
+  S.phase = 'malam';
+  if (!S.nightUsed || S.nightUsed.day !== S.day) S.nightUsed = {day:S.day, eat:false};
+  hud();
+  const e = Math.round(S.energy);
+  const eat = u('kopi') ? 40 : 30;
+  $('#screen').innerHTML =
+    '<h2>🌙 Malam hari ' + S.day + '</h2>' +
+    '<div class="lv"><span>Energi</span><span>' + e + '%</span></div><div class="eb"><i style="width:' + e + '%"></i></div>' +
+    '<p class="mute">Energi yang tersisa terbawa ke besok (ditambah pemulihan tidur). Pakai dengan bijak.</p>' +
+    '<div class="opts">' +
+    '<button ' + (S.energy < 10 ? 'disabled' : '') + ' onclick="doJob()">🛠️ Kerja sampingan <small>(−10% energi, +Rp35–50rb)</small></button>' +
+    '<button ' + (S.nightUsed.eat ? 'disabled' : '') + ' onclick="eatCoffee()">☕ Makan dan ngopi <small>(+' + eat + '% energi, sekali per hari)</small></button></div>' +
+    '<button class="big" onclick="showSummary()">Tidur dan lihat ringkasan</button>';
+}
+function doJob() {
+  if (S.energy < 10) return;
+  S.energy -= 10;
+  const g = 35 + Math.floor(Math.random() * 16);
+  S.money += g;
+  toast('🛠️ Kerja sampingan +' + fmt(g), 'good');
+  showNight();
+}
+function eatCoffee() {
+  if (S.nightUsed.eat) return;
+  S.nightUsed.eat = true;
+  S.energy = clamp(S.energy + (u('kopi') ? 40 : 30), 0, 100);
+  showNight();
+}
+
+function showSummary() {
+  S.phase = 'ringkas';
+  S.money -= LIVING;
+  let rentPaid = 0;
+  if (wd() === 6) { rentPaid = rent(); S.money -= rentPaid; }
+  const net = S.money - S.moneyStart + rentPaid;
+  S.neg = net < 0 ? S.neg + 1 : 0;
+  hud();
+  const a = S.today.length ? (S.today.reduce((x, y) => x + y, 0) / S.today.length).toFixed(1) : '-';
+  let note = '';
+  if (S.day >= S.chDue) {
+    if (!S.chPen) {
+      S.chPen = true; S.chDue += 3; S.chAmt = Math.round(S.chAmt * 1.1);
+      note = '<div class="banner">⏰ Kamu belum kirim uang ke Dina. Tenggat mundur 3 hari dan biayanya naik 10% jadi ' + fmt(S.chAmt) + '.</div>';
+    } else return finishGame('gagal');
+  }
+  if (S.money < 0 || S.neg >= 3) return finishGame('bangkrut');
+  $('#screen').innerHTML =
+    '<h2>🌙 Ringkasan hari ' + S.day + ' (' + WD[wd()] + ')</h2>' + note +
+    '<div class="sum"><span>Paket terkirim</span><b>' + S.sold + '</b>' +
+    '<span>Pembeli hilang</span><b>' + S.lost + '</b>' +
+    '<span>Rating hari ini</span><b>★ ' + a + '</b>' +
+    '<span>Rating toko</span><b>★ ' + avg().toFixed(1) + '</b>' +
+    '<span>Biaya hidup harian</span><b>-' + fmt(LIVING) + '</b>' +
+    (rentPaid ? '<span>Sewa kos (Minggu malam)</span><b>-' + fmt(rentPaid) + '</b>' : '') +
+    '<span>Hasil bersih hari ini</span><b>' + (net >= 0 ? '+' : '') + fmt(net) + '</b>' +
+    '<span>Hari rugi berturut-turut</span><b>' + S.neg + '/3</b>' +
+    '<span>Saldo</span><b>' + fmt(S.money) + '</b></div>' +
+    '<button class="big" onclick="nextDay()">Hari berikutnya</button>';
+}
+function nextDay() {
+  S.day++;
+  S.energy = clamp(S.energy + 60, 0, 100);
+  S.rush = false;
+  showHub();
+}
+function showEnd(kind) {
+  clearInterval(timer);
+  stopWorld();
+  closeModal();
+  let title, text;
+  if (kind === 'menang') { title = '🏆 Juragan!'; text = 'Kamu mengirim DP ruko di hari ke-' + S.day + '. Tokomu sekarang punya alamat sendiri dan Dina bisa fokus kuliah. Saldo ' + fmt(S.money) + ', rating ★ ' + avg().toFixed(1) + '.'; }
+  else if (kind === 'bangkrut') { title = '💸 Bangkrut'; text = 'Uangmu habis atau kamu rugi 3 hari berturut-turut. Coba atur harga lebih pintar, kulakan secukupnya, dan jangan lupa istirahat.'; }
+  else { title = '📉 Dina terpaksa cuti kuliah'; text = 'Kamu telat dua kali mengirim biaya untuk "' + CH[S.ch].n + '". Coba sisihkan uang lebih awal dan jangan ragu pakai kerja sampingan.'; }
+  $('#screen').innerHTML = '<h1>' + title + '</h1><p>' + text + '</p><button class="big" onclick="begin()">Main lagi</button>';
+}
+
+showStart();
+</script>
+</body>
+</html>
