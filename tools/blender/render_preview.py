@@ -12,7 +12,13 @@ GLB, OUT = a[0], a[1]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=GLB)
 objs = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+only = set(a[2].split(',')) if len(a) > 2 else None
 props = {'truk', 'palet', 'rakgudang'}
+if only:
+    for o in objs:
+        if o.name not in only:
+            bpy.data.objects.remove(o)
+    objs = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 items = [o for o in objs if o.name not in props]
 x = 0.0
 for o in items:  # deret produk, diskalakan biar kebaca
@@ -24,7 +30,7 @@ for o in items:  # deret produk, diskalakan biar kebaca
     x += w * s + 0.35
 for i, n in enumerate(['palet', 'rakgudang', 'truk']):
     o = bpy.context.scene.objects.get(n)
-    if o:
+    if o and o.name in bpy.data.objects:
         o.location = (2 + i * 4.2, 3.2, 0)
         o.rotation_euler = (0, 0, math.radians(90) if n == 'truk' else 0)
 bpy.ops.mesh.primitive_plane_add(size=60, location=(x / 2, 2, 0))

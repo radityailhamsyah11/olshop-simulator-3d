@@ -135,3 +135,10 @@ Langkah-langkah SOP di tiap mini-game disimpan di file data (`data/sop/*.json`),
 - **Rasa realistis:** langkah kerja di mini-game sebaiknya dicek sama orang yang ngerti lapangan (kamu), biar terasa nyata buat yang kerja di ritel, walaupun ini bukan materi onboarding resmi.
 - **AI anggota tim:** NPC yang bisa ngerjain tugas sendiri (jalan ke rak, layani kasir) itu bagian paling rumit di M1. Mulai sederhana: tugasnya otomatis berdasarkan nilai latihan, animasinya jalan di jalur tetap.
 - **Lingkup:** godaan nambah toko itu besar. Kunci dulu M1–M3 sampai seru, baru lanjut.
+
+## 13. Masukan tambahan (29 Nov): realisme POV karyawan
+- **Awal kerja serba sendiri.** Di Lv1 toko masih kecil (AZAKA Express): kamu yang isi rak, ganti label, bantu pembeli, jaga kasir, **dan antar barang ke rumah pembeli**. Anggota tim baru datang bertahap.
+- **Pengiriman.** Barang toko perkakas sering dibeli banyak (cat, ember, perkakas), jadi pembeli minta diantar. Kamu siapkan barang di gudang, naik motor toko, antar ke perumahan sebelum batas waktu.
+- **Tekanan KPI.** Target penjualan naik tiap minggu. KPI jelek → Surat Peringatan (SP1–SP3) → PHK.
+- **Uang pribadi.** Gaji mingguan (dipercepat) dipotong BPJS Kesehatan 1%, JHT 2%, JP 1%, dan PPh 21 (tarif efektif/TER). Gaji naik → pajak mulai kepotong / naik. Selisih kas kasir dipotong dari gaji.
+- **Biaya hidup.** Makan siang (bekal / warteg / food court), kopi, transport, kos tiap Senin. Ada event harga naik. Kalau dompet kosong: kasbon ke HRD, dipotong gaji berikutnya.

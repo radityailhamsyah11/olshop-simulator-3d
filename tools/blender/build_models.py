@@ -30,6 +30,8 @@ C = bpy.context
 def lin(h):
     """hex sRGB -> warna linear untuk Principled BSDF."""
     h = h.lstrip('#')
+    if len(h) == 3:
+        h = ''.join(ch * 2 for ch in h)
     c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
     return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
 
@@ -414,6 +416,180 @@ def _rakgudang():
     for z in (0.15, 1.0, 1.85):
         for i in range(3):
             box(0.7, 0.75, 0.55, ((i - 1) * 0.85, 0, z + 0.35), carton, 0.01)
+
+
+# ---------------------------------------------------------------- M1: toko perkakas AZAKA
+TEAL = M('azaka_toska', '#0f766e', 0.45)
+YEL = M('azaka_kuning', '#facc15', 0.4)
+SHELF = M('rak_putih', '#e9ecef', 0.4, 0.3)
+
+
+@model('gondola', 30)
+def _gondola():
+    """1 bay rak gondola dua sisi: 1,2 m x 0,9 m x 1,8 m. Sisi depan = -Y, belakang = +Y."""
+    box(1.2, 0.9, 0.1, (0, 0, 0.05), M('alas_rak', '#3f4650', 0.6), 0.005)
+    box(1.2, 0.04, 1.7, (0, 0, 0.95), SHELF, 0.004)
+    for z in (0.12, 0.52, 0.92, 1.32):
+        for sy in (-1, 1):
+            box(1.18, 0.4, 0.025, (0, sy * 0.22, z), SHELF, 0.003)
+            box(1.18, 0.012, 0.045, (0, sy * 0.425, z + 0.005), YEL, 0.002)
+    for sx in (-1, 1):
+        box(0.04, 0.12, 1.75, (sx * 0.58, 0, 0.92), M('tiang_rak', '#adb5bd', 0.35, 0.6), 0.003)
+    box(1.2, 0.06, 0.18, (0, 0, 1.88), TEAL, 0.006)
+
+
+@model('endcap', 31)
+def _endcap():
+    box(0.9, 0.5, 0.1, (0, 0, 0.05), M('alas_rak', '#3f4650', 0.6), 0.005)
+    box(0.9, 0.04, 1.5, (0, 0.23, 0.8), SHELF, 0.004)
+    for z in (0.12, 0.55, 0.98):
+        box(0.88, 0.45, 0.025, (0, 0, z), SHELF, 0.003)
+        box(0.88, 0.012, 0.05, (0, -0.225, z + 0.005), YEL, 0.002)
+    box(0.95, 0.06, 0.5, (0, 0.23, 1.75), M('promo_merah', '#dc2626', 0.4), 0.01)
+
+
+@model('kasir', 32)
+def _kasir():
+    wood = M('kasir_panel', '#e7e2d6', 0.5)
+    box(1.8, 0.7, 0.9, (0, 0, 0.45), wood, 0.01)
+    box(1.82, 0.72, 0.04, (0, 0, 0.92), M('kasir_top', '#2b3036', 0.35), 0.006)
+    box(1.1, 0.45, 0.02, (-0.3, -0.05, 0.95), RUBBER, 0.004)
+    box(1.8, 0.03, 0.2, (0, -0.36, 0.75), TEAL, 0.004)
+    box(0.04, 0.04, 0.35, (0.65, 0.2, 1.12), DARK, 0.004)
+    box(0.38, 0.03, 0.26, (0.65, 0.2, 1.36), DARK, 0.006)
+    box(0.34, 0.01, 0.22, (0.65, 0.18, 1.36), GLASS, 0.002)
+    box(0.12, 0.2, 0.05, (0.45, -0.1, 0.97), DARK, 0.006)
+    box(0.09, 0.14, 0.04, (0.8, -0.15, 0.96), M('edc', '#374151', 0.4), 0.008)
+    box(0.12, 0.12, 0.15, (0.45, -0.25, 1.02), M('scanner', '#1f2937', 0.4), 0.01)
+
+
+@model('keranjang', 33)
+def _keranjang():
+    red = M('keranjang_merah', '#d62828', 0.45)
+    box(0.42, 0.3, 0.02, (0, 0, 0.01), red, 0.003)
+    for sx in (-1, 1):
+        box(0.02, 0.3, 0.22, (sx * 0.21, 0, 0.12), red, 0.003)
+    for sy in (-1, 1):
+        box(0.42, 0.02, 0.22, (0, sy * 0.15, 0.12), red, 0.003)
+    torus(0.15, 0.012, (0, 0, 0.23), M('gagang_hitam', '#111', 0.5), rot=(0, math.pi / 2, 0))
+
+
+@model('troli', 34)
+def _troli():
+    wire = M('troli_krom', '#c3c8ce', 0.3, 0.8)
+    box(0.55, 0.85, 0.45, (0, 0, 0.72), M('troli_jaring', '#b7bec6', 0.35, 0.7), 0.01)
+    box(0.5, 0.8, 0.02, (0, 0, 0.52), DARK, 0.003)
+    tube((-0.26, 0.42, 0.95), (0.26, 0.42, 0.95), 0.018, TEAL)
+    for sx in (-0.22, 0.22):
+        tube((sx, 0.42, 0.95), (sx, 0.35, 0.1), 0.014, wire)
+        tube((sx, -0.38, 0.5), (sx, -0.38, 0.1), 0.014, wire)
+        tube((sx, -0.38, 0.1), (sx, 0.35, 0.1), 0.012, wire)
+        for sy in (-0.38, 0.35):
+            cyl(0.05, 0.04, (sx, sy, 0.05), RUBBER, rot=(0, math.pi / 2, 0), verts=14)
+
+
+@model('gate', 35)
+def _gate():
+    for sx in (-0.6, 0.6):
+        box(0.08, 0.35, 1.5, (sx, 0, 0.75), M('gate_abu', '#d1d5db', 0.3, 0.4), 0.02)
+        box(0.09, 0.3, 0.12, (sx, 0, 1.45), TEAL, 0.01)
+
+
+@model('mobil', 36)
+def _mobil():
+    paint = M('mobil_cat', '#b91c1c', 0.25, 0.4)
+    glass = M('kaca_mobil', '#1b2533', 0.08, 0.3)
+    box(1.65, 3.7, 0.6, (0, 0, 0.55), paint, 0.12, 4, smooth=True)
+    box(1.45, 2.0, 0.5, (0, 0.25, 1.05), paint, 0.15, 4, smooth=True)
+    box(1.47, 1.7, 0.36, (0, 0.25, 1.08), glass, 0.08)
+    for sx in (-0.72, 0.72):
+        for sy in (-1.2, 1.2):
+            cyl(0.31, 0.22, (sx, sy, 0.31), RUBBER, rot=(0, math.pi / 2, 0), verts=24)
+            cyl(0.18, 0.23, (sx, sy, 0.31), CHROME, rot=(0, math.pi / 2, 0), verts=16)
+    for sx in (-0.55, 0.55):
+        box(0.3, 0.04, 0.1, (sx, -1.86, 0.65), M('lampu_mobil', '#fff7d6', 0.2, 0, '#fff1c0', 1.0), 0.01)
+
+
+@model('palu', 40)
+def _palu():
+    cyl(0.016, 0.3, (0, 0, 0.15), M('gagang_palu', '#c27b2f', 0.5), verts=12)
+    box(0.12, 0.035, 0.035, (0.015, 0, 0.31), STEEL, 0.006)
+    box(0.04, 0.03, 0.03, (-0.06, 0, 0.315), STEEL, 0.004)
+    cyl(0.02, 0.1, (0, 0, 0.05), RUBBER, verts=12)
+
+
+@model('obeng', 41)
+def _obeng():
+    box(0.18, 0.02, 0.26, (0, 0, 0.13), M('kartu_blister', '#f5f5f4', 0.5), 0.004)
+    box(0.18, 0.005, 0.06, (0, -0.012, 0.23), TEAL, 0.001)
+    for i, c in enumerate(('#e11d48', '#facc15', '#2563eb')):
+        x = (i - 1) * 0.05
+        cyl(0.012, 0.08, (x, -0.022, 0.15), M('gagang_' + c, c, 0.4), verts=10)
+        cyl(0.004, 0.08, (x, -0.022, 0.07), STEEL, verts=8)
+
+
+@model('bor', 42)
+def _bor():
+    body = M('bor_kuning', '#f2b705', 0.4)
+    box(0.22, 0.065, 0.075, (0.02, 0, 0.2), body, 0.02, 3)
+    box(0.05, 0.06, 0.14, (-0.03, 0, 0.11), body, 0.015, 3)
+    box(0.1, 0.075, 0.05, (-0.03, 0, 0.025), RUBBER, 0.01)
+    cyl(0.022, 0.06, (0.16, 0, 0.2), DARK, rot=(0, math.pi / 2, 0), verts=14)
+    cyl(0.004, 0.06, (0.22, 0, 0.2), STEEL, rot=(0, math.pi / 2, 0), verts=8)
+
+
+@model('cat', 43)
+def _cat():
+    cyl(0.09, 0.2, (0, 0, 0.1), M('kaleng', '#d4d7dc', 0.3, 0.8), verts=28)
+    cyl(0.091, 0.1, (0, 0, 0.1), M('label_cat', '#0ea5e9', 0.4), verts=28)
+    cyl(0.088, 0.012, (0, 0, 0.205), M('tutup_cat', '#b8bdc4', 0.3, 0.8), verts=28)
+    torus(0.07, 0.004, (0, 0, 0.21), STEEL, rot=(math.pi / 2, 0, 0))
+
+
+@model('lem', 44)
+def _lem():
+    cyl(0.035, 0.12, (0, 0, 0.06), M('botol_lem', '#f8f8f6', 0.35), verts=18)
+    cyl(0.036, 0.05, (0, 0, 0.065), M('label_lem', '#16a34a', 0.4), verts=18)
+    cyl(0.022, 0.03, (0, 0, 0.135), M('tutup_lem', '#f97316', 0.4), verts=14, r2=0.01)
+
+
+@model('kuas', 45)
+def _kuas():
+    box(0.03, 0.012, 0.14, (0, 0, 0.07), M('gagang_kuas', '#b5651d', 0.5), 0.004)
+    box(0.07, 0.016, 0.03, (0, 0, 0.155), STEEL, 0.003)
+    box(0.068, 0.014, 0.07, (0, 0, 0.205), M('bulu_kuas', '#3b2a1a', 0.8), 0.002)
+
+
+@model('kabel', 46)
+def _kabel():
+    w = M('terminal_putih', '#f4f4f2', 0.4)
+    box(0.26, 0.06, 0.04, (0, 0, 0.02), w, 0.01, 3)
+    for i in range(4):
+        cyl(0.016, 0.004, (-0.09 + i * 0.06, 0, 0.042), DARK, verts=12)
+    box(0.02, 0.015, 0.015, (0.11, -0.02, 0.045), M('saklar', '#ef4444', 0.4), 0.002)
+    torus(0.06, 0.006, (-0.06, 0.08, 0.008), DARK, rot=(0, 0, 0))
+
+
+@model('baterai', 47)
+def _baterai():
+    box(0.12, 0.015, 0.16, (0, 0, 0.08), M('kartu_baterai', '#111827', 0.5), 0.003)
+    for i in range(4):
+        cyl(0.0105, 0.05, (-0.036 + i * 0.024, -0.016, 0.08), M('sel_baterai', '#f59e0b', 0.3, 0.5), verts=12)
+
+
+@model('ember', 48)
+def _ember():
+    blue = M('ember_biru', '#2563eb', 0.45)
+    cyl(0.15, 0.24, (0, 0, 0.12), blue, r2=0.12, verts=28)
+    cyl(0.112, 0.01, (0, 0, 0.005), blue, verts=28)
+    torus(0.15, 0.006, (0, 0, 0.24), blue, rot=(math.pi / 2, 0, 0))
+
+
+@model('sapu', 49)
+def _sapu():
+    cyl(0.012, 0.75, (0.1, 0, 0.03), M('gagang_sapu', '#22c55e', 0.4), rot=(0, math.pi / 2, 0), verts=10)
+    box(0.04, 0.22, 0.05, (-0.29, 0, 0.03), M('kepala_sapu', '#16a34a', 0.4), 0.006)
+    box(0.07, 0.2, 0.03, (-0.34, 0, 0.02), M('ijuk', '#7c5a2c', 0.9), 0.002)
 
 
 # susun berderet biar enak dilihat di file .blend
