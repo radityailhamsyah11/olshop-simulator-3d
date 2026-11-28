@@ -17,6 +17,7 @@ from bl_ext.blender_org.mpfb.services.humanservice import HumanService
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = args[0] if args else 'godot/assets/characters'
+STYLE = os.environ.get('CHAR_STYLE', 'real')
 ONLY = set(args[1].split(',')) if len(args) > 1 and args[1] else None
 os.makedirs(OUT, exist_ok=True)
 AssetService.update_all_asset_lists()
@@ -276,6 +277,61 @@ def make_actions(rig):
     return acts
 
 
+def _srgb2lin(x):
+    return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+
+
+def stylize(rig):
+    """gaya diorama: kulit/sepatu/kain jadi warna rata (rata-rata teksturnya), normal/spec map dibuang,
+    bulu mata dibuang. Rambut, alis, dan mata tetap bertekstur kecil (butuh alpha)."""
+    import numpy as np
+    for o in rig.children_recursive:
+        if o.type != 'MESH':
+            continue
+        nm = o.name.lower().split('.', 1)[-1]
+        if nm.startswith('eyelash'):
+            o['skip_export'] = True
+            o.hide_render = True
+            continue
+        keep_tex = nm.startswith(('eyebrow', 'low-poly', 'lowpoly', 'eye')) or any(
+            nm.startswith(h) for h in ('short', 'bob', 'ponytail', 'cortu_short', 'toigo_blunt', 'long', 'afro', 'braid'))
+        for ms in o.material_slots:
+            m = ms.material
+            if not m or not m.use_nodes:
+                continue
+            nt = m.node_tree
+            bsdf = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+            if not bsdf:
+                continue
+            # buang normal map / specular
+            for n in list(nt.nodes):
+                if n.type in ('NORMAL_MAP', 'BUMP'):
+                    nt.nodes.remove(n)
+            for inp in ('Normal', 'Specular IOR Level', 'Roughness', 'Metallic'):
+                if inp in bsdf.inputs:
+                    for l in list(bsdf.inputs[inp].links):
+                        nt.links.remove(l)
+            bsdf.inputs['Roughness'].default_value = 0.9
+            bsdf.inputs['Metallic'].default_value = 0.0
+            if keep_tex:
+                continue
+            bc = bsdf.inputs['Base Color']
+            img = next((n.image for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image), None)
+            if not bc.links or not img:
+                continue
+            px = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
+            px = px[px[:, 3] > 0.5] if (px[:, 3] > 0.5).any() else px
+            avg = px[:, :3].mean(axis=0)
+            col = [_srgb2lin(float(c)) for c in avg] if not img.is_float else [float(c) for c in avg]
+            for l in list(bc.links):
+                nt.links.remove(l)
+            bc.default_value = (*col, 1)
+    # gambar yang tak terpakai lagi dibersihkan biar nggak ikut ke GLB
+    for img in list(bpy.data.images):
+        if img.users == 0:
+            bpy.data.images.remove(img)
+
+
 def shrink_textures(maxsize=1024):
     for img in bpy.data.images:
         if img.size[0] > maxsize or img.size[1] > maxsize:
@@ -332,7 +388,11 @@ def build(spec):
             if o.type == 'MESH':
                 print('DBG', o.name, 'parent=', o.parent.name if o.parent else None, [(ms.material.name, [n.type for n in ms.material.node_tree.nodes]) for ms in o.material_slots if ms.material])
     make_actions(rig)
-    shrink_textures(1024 if spec['id'].startswith('player') else 512)
+    if STYLE == 'flat':
+        stylize(rig)
+        shrink_textures(256)
+    else:
+        shrink_textures(1024 if spec['id'].startswith('player') else 512)
     bpy.ops.object.select_all(action='DESELECT')
     for o in bpy.data.objects:
         o.select_set(False)

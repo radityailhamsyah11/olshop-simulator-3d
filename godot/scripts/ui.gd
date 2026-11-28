@@ -33,6 +33,11 @@ var start_panel: PanelContainer
 var hud: Control
 var joy: Joystick
 var dim: ColorRect
+var look: LookPad
+var cross: Control
+var prompt_l: Label
+var _touch := false
+var _beep: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -181,6 +186,47 @@ func _build_hud() -> void:
 
 
 func _build_controls() -> void:
+	look = LookPad.new()
+	look.anchor_left = 0.4
+	look.anchor_right = 1.0
+	look.anchor_bottom = 1.0
+	hud.add_child(look)
+	hud.move_child(look, 0)
+	cross = Control.new()
+	cross.set_anchors_preset(Control.PRESET_CENTER)
+	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cross.draw.connect(func():
+		cross.draw_circle(Vector2.ZERO, 4.0, Color(0, 0, 0, 0.45))
+		cross.draw_circle(Vector2.ZERO, 2.6, Color(1, 1, 1, 0.95)))
+	hud.add_child(cross)
+	prompt_l = Label.new()
+	prompt_l.anchor_left = 0.5
+	prompt_l.anchor_right = 0.5
+	prompt_l.anchor_top = 0.5
+	prompt_l.anchor_bottom = 0.5
+	prompt_l.offset_left = -300
+	prompt_l.offset_right = 300
+	prompt_l.offset_top = 22
+	prompt_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt_l.add_theme_font_size_override("font_size", 18)
+	prompt_l.add_theme_color_override("font_color", Color.WHITE)
+	prompt_l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	prompt_l.add_theme_constant_override("outline_size", 6)
+	prompt_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(prompt_l)
+	_beep = AudioStreamPlayer.new()
+	var gen := AudioStreamWAV.new()
+	var data := PackedByteArray()
+	var rate := 22050
+	for i in int(rate * 0.09):
+		var v := sin(TAU * 2350.0 * i / rate) * 0.35 * (1.0 - float(i) / (rate * 0.09))
+		data.append(int(clamp(v, -1.0, 1.0) * 127.0) & 0xff)
+	gen.format = AudioStreamWAV.FORMAT_8_BITS
+	gen.mix_rate = rate
+	gen.data = data
+	_beep.stream = gen
+	_beep.volume_db = -8
+	add_child(_beep)
 	joy = Joystick.new()
 	joy.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	joy.position = Vector2(24, -184)
@@ -241,7 +287,7 @@ func _build_start() -> void:
 	v.add_theme_constant_override("separation", 12)
 	start_panel.add_child(v)
 	_lbl(v, "Karier di Plaza", 40, INK)
-	var sub := _lbl(v, "Hari pertama kerja di AZAKA Express, Plaza Kawan Baru. Isi rak, jaga kasir, bantu pembeli, antar barang. Semuanya sendiri dulu.", 17, Color("6b5a4a"))
+	var sub := _lbl(v, "Hari pertama kerja di AZAKA Express, toko kecil di Plaza Kawan Baru. Jaga kasir, hitung kembalian, cek QRIS, isi rak dari gudang. Semuanya sendiri dulu.\n\nWASD jalan · mouse lihat · klik/E aksi · Esc lepas mouse", 17, Color("6b5a4a"))
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl(v, "Nama kamu", 16, Color("6b5a4a"))
 	var name_e := LineEdit.new()
@@ -288,9 +334,24 @@ func _build_start() -> void:
 
 
 # ------------------------------------------------------------------ API
-func show_game() -> void:
+func show_game(touch := false) -> void:
 	start_wrap.visible = false
 	hud.visible = true
+	_touch = touch
+	joy.visible = touch
+	look.visible = touch
+	act_btn.visible = touch
+
+
+func take_look() -> Vector2:
+	var d := look.delta
+	look.delta = Vector2.ZERO
+	return d
+
+
+func beep(pitch := 1.0) -> void:
+	_beep.pitch_scale = pitch
+	_beep.play()
 
 
 func toast(text: String, kind := "") -> void:
@@ -313,7 +374,9 @@ func toast(text: String, kind := "") -> void:
 
 func set_action(text: String) -> void:
 	act_btn.disabled = text == ""
-	act_btn.text = clean(text) if text != "" else "Dekati sesuatu"
+	act_btn.text = clean(text) if text != "" else "Tunjuk sesuatu"
+	if prompt_l:
+		prompt_l.text = "" if text == "" else (("[Klik / E]  " if not _touch else "") + clean(text))
 
 
 func open_modal(title: String) -> VBoxContainer:
@@ -351,6 +414,21 @@ func add_button(parent: Control, text: String, cb: Callable, ghost := false) -> 
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
+
+
+# ------------------------------------------------------------------ geser layar untuk melihat (HP)
+class LookPad extends Control:
+	var delta := Vector2.ZERO
+	var _idx := -1
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_PASS
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventScreenTouch:
+			_idx = e.index if e.pressed else -1
+		elif e is InputEventScreenDrag and e.index == _idx:
+			delta += e.relative
 
 
 # ------------------------------------------------------------------ joystick sentuh

@@ -1,87 +1,101 @@
 extends Node3D
-## Karier di Plaza: irisan pertama (Godot). Toko AZAKA Express, pemain jalan, pembeli NPC,
-## alur gudang → rak → kasir. Mini-game lengkap & KPI menyusul di atas ini.
+## Karier di Plaza — versi first-person. Hari pertama di AZAKA Express (toko kecil di dalam mal).
+## Kerja sendirian: layani kasir (scan, uang kembalian, cek QRIS), isi rak dari gudang.
 
-const SPEED := 2.7
-const PR := 0.3
-const DAY_LEN := 300.0  # detik nyata untuk 08:00–17:00
+const SPEED := 2.4
+const EYE := 1.62
+const REACH := 2.4
+const DAY_LEN := 420.0  # detik nyata untuk 08:00–17:00
 const CHARS := "res://assets/characters/%s.glb"
 const LOOKS := ["extra1", "extra2", "extra3", "extra4", "somad", "lina", "hendra", "bayu"]
 const LOYAL := {"somad": "Pak Haji Somad", "lina": "Bu Lina", "hendra": "Koh Hendra", "bayu": "Mas Bayu"}
 const NAMES := ["Rina", "Budi", "Sari", "Dimas", "Putri", "Joko", "Ayu", "Fajar", "Wulan", "Agus"]
-const PROD := {
-	"palu": ["Palu kambing", 45], "obeng": ["Set obeng 6in1", 39], "bor": ["Bor listrik 10mm", 289],
-	"cat": ["Cat tembok 5kg", 135], "lem": ["Lem kayu 300g", 18], "kuas": ["Kuas cat 3\"", 15],
-	"lampu": ["Lampu LED 12W", 29], "kabel": ["Stop kontak 4 lubang", 59], "baterai": ["Baterai AA isi 4", 25],
-	"ember": ["Ember 15L", 32], "sapu": ["Sapu ijuk", 28], "wadah": ["Kotak penyimpanan 20L", 59],
-}
 const NODES := {
-	"out": Vector3(12, 0, 8.5), "door": Vector3(12, 0, 1.2), "in": Vector3(12, 0, -1.6),
-	"kq": Vector3(5.0, 0, -0.9),
-	"fA": Vector3(5.6, 0, -3.1), "fB": Vector3(12, 0, -3.1), "fC": Vector3(20, 0, -3.1),
-	"bA": Vector3(5.6, 0, -11.9), "bB": Vector3(12, 0, -11.9), "bC": Vector3(20, 0, -11.9),
-	"gd": Vector3(5.5, 0, -12.2), "gdin": Vector3(5.0, 0, -13.6),
-	"st": Vector3(18.9, 0, -12.2), "stin": Vector3(19.8, 0, -14.0),
+	"oL": Vector3(-5.5, 0, 3.0), "oR": Vector3(15.5, 0, 3.0), "mall": Vector3(7.9, 0, 2.2),
+	"door": Vector3(7.9, 0, 0.5), "in": Vector3(7.9, 0, -1.3),
+	"fA": Vector3(1.9, 0, -3.15), "fB": Vector3(5.4, 0, -3.15), "fC": Vector3(8.4, 0, -3.15),
+	"bA": Vector3(1.9, 0, -6.95), "bB": Vector3(5.4, 0, -6.95), "bC": Vector3(8.4, 0, -6.95),
 }
-const EDGES := [["out", "door"], ["door", "in"], ["in", "fB"], ["in", "kq"], ["kq", "fA"], ["fA", "fB"], ["fB", "fC"],
-	["fA", "bA"], ["fB", "bB"], ["fC", "bC"], ["bA", "bB"], ["bB", "bC"], ["bA", "gd"], ["gd", "gdin"], ["bC", "st"], ["st", "stin"]]
-const KASIR_STAND := Vector3(3.2, 0, -2.75)
-const QUEUE := [Vector3(3.2, 0, -0.95), Vector3(4.5, 0, -0.75), Vector3(5.8, 0, -0.75), Vector3(7.1, 0, -0.75)]
+const EDGES := [["oL", "mall"], ["oR", "mall"], ["mall", "door"], ["door", "in"], ["in", "fC"], ["in", "fB"],
+	["fA", "fB"], ["fB", "fC"], ["fA", "bA"], ["fB", "bB"], ["fC", "bC"], ["bA", "bB"], ["bB", "bC"]]
+const QUEUE := [Vector3(3.5, 0, -1.75), Vector3(4.4, 0, -1.75), Vector3(5.3, 0, -1.6), Vector3(6.2, 0, -1.4), Vector3(6.9, 0, -0.9)]
+const DENOM := [100, 50, 20, 10, 5, 2, 1, 0.5]   # ribuan rupiah
 
-var world: World
+var store: Store
 var ui: GameUI
 var cam: Camera3D
-var player: Actor
-var cam_target := Vector3(12, 0, -4)
+var body: CharacterBody3D
+var yaw := -PI / 2
+var pitch := -0.12
 var started := false
 var tsec := 0.0
 var day := 1
-var money := 350.0
+var money := 350.0     # uang pribadi (ribuan)
+var selisih := 0.0     # selisih kas (dipotong dari gaji)
 var energy := 100.0
 var shelf := {}
 var gudang := {}
 var carry_pid := ""
 var carry_units := 0
-var carry_box: MeshInstance3D
+var carry_node: MeshInstance3D
 var customers: Array = []
-var near := ""
-var spawn_t := 4.0
+var pool: Array = []
+var spawn_t := 3.0
 var sales := 0.0
 var served := 0
 var pname := "Raka"
-var tap_target = null
-var stations := {}
-var menu_t := 0.0
-var pool: Array = []
+var target := ""          # hotspot yang sedang ditunjuk
+var target_node: Node3D
+var hold_t := 0.0
+var counter_items: Array = []   # [{node, pid, scanned}]
+var pos_lines: Array = []
+var pos_sum := 0.0
 var fps_l: Label
 var shot_path := ""
 var shot_t := 0.0
+var touch := false
+var bob := 0.0
+var menu_t := 0.0
+var auto := false
 
 
 func _ready() -> void:
-	world = World.new()
-	add_child(world)
-	world.build()
-	for pid in PROD:
-		shelf[pid] = 7 + randi() % 5
-		gudang[pid] = 24
-		world.set_stock(pid, shelf[pid])
+	store = Store.new()
+	add_child(store)
+	store.build()
+	for pid in store.live:
+		shelf[pid] = int(store.cap_of(pid) * randf_range(0.35, 0.7))
+		gudang[pid] = 3 * store.cap_of(pid)
+		store.set_stock(pid, shelf[pid])
+	body = CharacterBody3D.new()
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.28
+	cap.height = 1.7
+	cs.shape = cap
+	cs.position.y = 0.85
+	body.add_child(cs)
+	body.position = Vector3(1.65, 0, -1.75)
+	add_child(body)
 	cam = Camera3D.new()
-	cam.fov = 34
-	cam.far = 400
-	add_child(cam)
+	cam.fov = 70
+	cam.near = 0.05
+	cam.far = 80
+	cam.position.y = EYE
+	body.add_child(cam)
+	carry_node = MeshInstance3D.new()
+	carry_node.mesh = store.carton_mesh
+	carry_node.material_override = store.pbr("Plaster001", 1.0, Color("c79a5f"), 0.9)
+	carry_node.position = Vector3(0.0, -0.42, -0.55)
+	carry_node.rotation = Vector3(0.12, 0.0, 0.0)
+	carry_node.visible = false
+	cam.add_child(carry_node)
 	ui = GameUI.new()
 	add_child(ui)
 	ui.start_pressed.connect(_start)
 	ui.action_pressed.connect(_act)
-	ui.phone_pressed.connect(func(): ui.toast("📱 HP: chat grup toko & tugas menyusul di versi berikutnya"))
-	stations = {
-		"gudang": {"p": Vector3(4.6, 0, -13.6), "r": 1.7, "l": "📦 Ambil karton di gudang"},
-		"kasir": {"p": KASIR_STAND, "r": 1.2, "l": "🧾 Layani kasir"},
-	}
-	for pid in world.stand:
-		stations["rak_" + pid] = {"p": world.stand[pid], "r": 1.25, "l": "🗄️ Isi rak " + PROD[pid][0]}
-	# pool NPC: semua model pembeli di-load sekali di awal (biar nggak nge-freeze tiap pembeli datang)
+	ui.phone_pressed.connect(func(): ui.toast("HP: chat grup toko & tugas dari Bu Ratna menyusul di versi berikutnya"))
+	touch = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 	for look in LOOKS:
 		var a := Actor.new()
 		add_child(a)
@@ -98,58 +112,209 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
 			shot_path = a.substr(7)
+		if a == "--selftest":
+			set_meta("selftest", true)
+		if a.begins_with("--wait="):
+			set_meta("wait", float(a.substr(7)))
 		if a.begins_with("--auto"):
-			_start.call_deferred("Raka", "f" if a == "--auto=f" else "m")
+			auto = true
+			_start.call_deferred("Raka", "m")
 		if a.begins_with("--at="):
-			var xy := a.substr(5).split(",")
-			set_meta("at", Vector3(float(xy[0]), 0, float(xy[1])))
-	for i in 3:
+			var v := a.substr(5).split(",")
+			body.position = Vector3(float(v[0]), 0, float(v[1]))
+			if v.size() > 2:
+				yaw = deg_to_rad(float(v[2]))
+			if v.size() > 3:
+				pitch = deg_to_rad(float(v[3]))
+	for i in 2:
 		_spawn_customer()
+	_pos_refresh()
 
 
 func _start(name: String, gender: String) -> void:
 	pname = name
-	player = Actor.new()
-	add_child(player)
-	player.setup(CHARS % ("player_m" if gender == "m" else "player_f"))
-	player.position = get_meta("at") if has_meta("at") else Vector3(12, 0, -1.8)
-	cam_target = player.position
-	player.rotation.y = PI
-	carry_box = MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.5, 0.32, 0.38)
-	carry_box.mesh = bm
-	carry_box.material_override = world.flat(Color("c69a62"), 0.85)
-	carry_box.visible = false
-	player.carry_node.add_child(carry_box)
+	set_meta("gender", gender)
 	started = true
-	ui.show_game()
+	ui.show_game(touch)
+	if not touch and not auto:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	ui.toast("Selamat datang, " + pname + "! Hari pertama di AZAKA Express.", "good")
-	ui.toast("Kamu sendirian hari ini: isi rak yang kosong, lalu jaga kasir.")
+	ui.toast("Hari ini kamu sendirian. Jaga kasir, isi rak dari gudang.")
 
 
 # ------------------------------------------------------------------ loop
 func _process(dt: float) -> void:
 	if started:
 		tsec += dt
-		energy = max(0.0, energy - dt * 0.05)
-		_move_player(dt)
-		_detect_near()
+		energy = max(0.0, energy - dt * 0.04)
+		_look_touch()
+		_aim()
 		_update_hud()
+		if hold_t > 0.0:
+			hold_t -= dt
+		if _action_held() and target.begins_with("rak_") and hold_t <= 0.0 and carry_pid != "":
+			_act()
 	else:
 		menu_t += dt
+		yaw = -PI / 2 + sin(menu_t * 0.15) * 0.6
+	cam.rotation = Vector3(pitch, 0, 0)
+	body.rotation.y = yaw
 	_update_customers(dt)
-	_update_camera(dt)
 	if shot_path != "":
 		shot_t += dt
-		if shot_t > 6.0:
+		if shot_t > float(get_meta("wait", 7.0)):
 			get_viewport().get_texture().get_image().save_png(shot_path)
 			get_tree().quit()
 			shot_path = ""
-	if fps_l:
-		fps_l.text = "%d fps" % Engine.get_frames_per_second()
+	fps_l.text = "%d fps" % Engine.get_frames_per_second()
+	if has_meta("selftest"):
+		_selftest(dt)
 
 
+var _st := 0
+var _stt := 0.0
+
+
+func _selftest(dt: float) -> void:
+	## uji otomatis alur kasir & isi rak (dipanggil lewat --selftest)
+	_stt += dt
+	if _st == 0 and _front_customer() != null and counter_items.size() > 0 and _stt > 1.0:
+		for it in counter_items:
+			_scan(it)
+		_st = 1
+		_stt = 0.0
+	elif _st == 1 and _stt > 1.0:
+		var c = _front_customer()
+		c.pay = "cash"
+		_payment()
+		print("ST modal tunai dibuka: ", ui.modal_open(), " total ", pos_sum)
+		_st = 2
+		_stt = 0.0
+	elif _st == 2 and _stt > 1.0:
+		_finish_sale(_front_customer(), pos_sum, true)
+		print("ST jual selesai. served=", served, " sales=", sales)
+		_st = 3
+		_stt = 0.0
+	elif _st == 3 and _front_customer() != null and _unscanned() > 0 and _stt > 1.0:
+		for it in counter_items:
+			_scan(it)
+		_front_customer().pay = "qris"
+		_payment()
+		print("ST modal qris dibuka: ", ui.modal_open())
+		_st = 4
+		_stt = 0.0
+	elif _st == 4 and _stt > 2.5:
+		_finish_sale(_front_customer(), pos_sum, true)
+		var pid: String = shelf.keys()[0]
+		carry_pid = pid
+		carry_units = 5
+		var before: int = shelf[pid]
+		for i in 6:
+			_restock(pid)
+		print("ST restock ", pid, " ", before, " -> ", shelf[pid], " carry=", carry_pid)
+		get_tree().quit()
+
+
+func _physics_process(dt: float) -> void:
+	var inp := Vector2.ZERO
+	if started and not ui.modal_open():
+		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT): inp.x += 1
+		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT): inp.x -= 1
+		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN): inp.y += 1
+		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP): inp.y -= 1
+		inp += ui.joy.vec
+	inp = inp.limit_length(1.0)
+	var dir := (body.global_basis * Vector3(inp.x, 0, inp.y))
+	dir.y = 0
+	var sp := SPEED * (0.85 if carry_pid != "" else 1.0) * (0.8 if energy < 15 else 1.0)
+	body.velocity = Vector3(dir.x * sp, 0, dir.z * sp)
+	body.move_and_slide()
+	# jangan menembus pembeli
+	for c in customers:
+		var a: Actor = c.actor
+		var d := Vector2(body.position.x - a.position.x, body.position.z - a.position.z)
+		if d.length() < 0.55 and d.length() > 0.001:
+			var push := d.normalized() * (0.55 - d.length())
+			body.position += Vector3(push.x, 0, push.y)
+	var moving := body.velocity.length() > 0.2
+	bob += dt * (9.0 if moving else 0.0)
+	cam.position.y = EYE + (sin(bob) * 0.025 if moving else 0.0)
+	carry_node.position.y = -0.42 + (sin(bob * 0.5) * 0.012 if moving else 0.0)
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not started:
+		return
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		yaw -= e.relative.x * 0.0028
+		pitch = clamp(pitch - e.relative.y * 0.0028, -1.35, 1.25)
+	if ui.modal_open():
+		return
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not touch:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		else:
+			_act()
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.physical_keycode == KEY_E or e.physical_keycode == KEY_SPACE or e.physical_keycode == KEY_ENTER:
+			_act()
+		if e.physical_keycode == KEY_ESCAPE:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _action_held() -> bool:
+	if ui.modal_open():
+		return false
+	return Input.is_physical_key_pressed(KEY_E) or (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED) or ui.act_btn.button_pressed
+
+
+func _look_touch() -> void:
+	var d: Vector2 = ui.take_look()
+	yaw -= d.x * 0.006
+	pitch = clamp(pitch - d.y * 0.006, -1.35, 1.25)
+
+
+func _aim() -> void:
+	var from := cam.global_position
+	var to := from - cam.global_basis.z * REACH
+	var q := PhysicsRayQueryParameters3D.create(from, to, 2 | 1)
+	q.collide_with_areas = false
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var t := ""
+	target_node = null
+	if hit and hit.collider.has_meta("act"):
+		t = hit.collider.get_meta("act")
+		target_node = hit.collider
+	if t != target:
+		target = t
+	ui.set_action(_label_for(target))
+
+
+func _label_for(t: String) -> String:
+	if t == "":
+		return ""
+	if t == "gudang":
+		return "Ambil karton" if carry_pid == "" else "Tangan penuh (karton %s)" % store.PRODUCTS[carry_pid].n
+	if t == "kasir":
+		var c = _front_customer()
+		if c == null:
+			return "Kasir (belum ada pembeli)"
+		if _unscanned() > 0:
+			return "Scan barang di meja (%d lagi)" % _unscanned()
+		return "Terima pembayaran"
+	if t.begins_with("scan:"):
+		var it = target_node.get_meta("item") if target_node else null
+		return "Scan %s" % store.PRODUCTS[it.pid].n if it else ""
+	if t.begins_with("rak_"):
+		var pid := t.substr(4)
+		var n: String = store.PRODUCTS[pid].n
+		if carry_pid == pid:
+			return "Taruh %s (%d di karton) · %d/%d" % [n, carry_units, shelf[pid], store.cap_of(pid)]
+		return "Rak %s · %d/%d" % [n, shelf[pid], store.cap_of(pid)]
+	return ""
+
+
+# ------------------------------------------------------------------ HUD
 func clock_min() -> int:
 	return 480 + int(min(tsec / DAY_LEN, 1.0) * 540.0)
 
@@ -161,216 +326,300 @@ func _update_hud() -> void:
 	ui.job_l.text = "Staf Toko · " + pname
 	ui.task_l.text = "%d transaksi · Rp%s" % [served, _rb(sales)]
 	ui.money_l.text = "Rp" + _rb(money)
-	var empty := 0
-	for pid in shelf:
-		if shelf[pid] == 0:
-			empty += 1
-	ui.kpi_l.text = "Rak kosong: %d · Antre kasir: %d" % [empty, _queue_len()]
+	ui.kpi_l.text = ("Selisih kas: -Rp%s · " % _rb(selisih) if selisih > 0 else "") + "Antre: %d" % _queue_len()
 	ui.energy_bar.value = energy
-	ui.hint_l.text = ui.clean(_hint())
+	ui.hint_l.text = _hint()
 
 
 func _rb(x: float) -> String:
-	var s := str(int(round(x * 1000)))
+	var neg := x < 0
+	var s := str(int(round(abs(x) * 1000)))
 	var out := ""
 	while s.length() > 3:
 		out = "." + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
-	return s + out
+	return ("-" if neg else "") + s + out
 
 
 func _hint() -> String:
-	if _queue_len() > 0 and near != "kasir":
-		return "🧾 Ada %d pembeli antre di kasir. Ke meja kasir (kiri depan)!" % _queue_len()
+	var c = _front_customer()
+	if c != null:
+		if _unscanned() > 0:
+			return "%s sudah di kasir. Tunjuk barang di meja lalu klik untuk scan." % c.name
+		return "Semua barang ter-scan. Klik meja kasir untuk terima pembayaran."
 	if carry_pid != "":
-		return "📦 Bawa karton %s. Ke rak %s lalu tekan aksi." % [PROD[carry_pid][0], PROD[carry_pid][0]]
-	var low := ""
+		return "Bawa karton %s. Cari raknya (lihat label harga), tahan klik untuk menata." % store.PRODUCTS[carry_pid].n
 	for pid in shelf:
-		if shelf[pid] <= 3:
-			low = pid
-			break
-	if low != "":
-		return "🗄️ Rak %s hampir habis. Ambil karton di GUDANG (kiri belakang)." % PROD[low][0]
-	return "Toko lagi tenang. Cek rak keliling atau tunggu pembeli."
-
-
-# ------------------------------------------------------------------ pemain
-func _move_player(dt: float) -> void:
-	var ix := 0.0
-	var iy := 0.0
-	if not ui.modal_open():
-		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT): ix += 1
-		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT): ix -= 1
-		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN): iy += 1
-		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP): iy -= 1
-		ix += ui.joy.vec.x
-		iy += ui.joy.vec.y
-	var mv := Vector3.ZERO
-	var inp := Vector2(ix, iy)
-	if inp.length() > 0.12:
-		inp = inp.limit_length(1.0)
-		var yaw := 0.62
-		mv = Vector3(cos(yaw) * inp.x + sin(yaw) * inp.y, 0, -sin(yaw) * inp.x + cos(yaw) * inp.y)
-		tap_target = null
-	elif tap_target != null:
-		var d: Vector3 = tap_target - Vector3(player.position.x, 0, player.position.z)
-		if d.length() > 0.15:
-			mv = d.normalized() * min(1.0, d.length() / (SPEED * dt + 0.001))
-		else:
-			tap_target = null
-	var sp := SPEED * (0.85 if carry_pid != "" else 1.0) * (0.8 if energy < 15 else 1.0)
-	var old := player.position
-	player.position += mv * sp * dt
-	_collide(player)
-	var moved := (player.position - old).length()
-	if tap_target != null and mv.length() > 0 and moved < sp * dt * 0.15:
-		tap_target = null
-	player.moving = moved > sp * dt * 0.2
-	if player.moving:
-		player.face(player.position - old, dt, 12.0)
-	player.carrying = carry_pid != ""
-	player.update_anim(moved / max(dt, 0.001))
-	world.set_inside(player.position.z < 0.4 and player.position.x > -0.5 and player.position.x < 24.5)
-
-
-func _collide(a: Node3D) -> void:
-	var p := a.position
-	p.x = clamp(p.x, -28.0, 52.0)
-	p.z = clamp(p.z, -15.6, 23.0)
-	for b in world.solids:
-		var cx: float = clamp(p.x, b[0], b[2])
-		var cz: float = clamp(p.z, b[1], b[3])
-		var dx := p.x - cx
-		var dz := p.z - cz
-		var d2 := dx * dx + dz * dz
-		if d2 >= PR * PR:
-			continue
-		if d2 > 0.000001:
-			var d := sqrt(d2)
-			p.x = cx + dx / d * PR
-			p.z = cz + dz / d * PR
-		else:
-			var o := [p.x - b[0], b[2] - p.x, p.z - b[1], b[3] - p.z]
-			var m: float = o.min()
-			if m == o[0]: p.x = b[0] - PR
-			elif m == o[1]: p.x = b[2] + PR
-			elif m == o[2]: p.z = b[1] - PR
-			else: p.z = b[3] + PR
-	a.position = p
-
-
-func _unhandled_input(e: InputEvent) -> void:
-	if not started or ui.modal_open():
-		return
-	var pressed := false
-	var pos := Vector2.ZERO
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		pressed = true
-		pos = e.position
-	elif e is InputEventScreenTouch and e.pressed:
-		pressed = true
-		pos = e.position
-	if pressed:
-		var from := cam.project_ray_origin(pos)
-		var dir := cam.project_ray_normal(pos)
-		if abs(dir.y) > 0.001:
-			var t := -from.y / dir.y
-			if t > 0:
-				tap_target = from + dir * t
-	if e is InputEventKey and e.pressed and not e.echo:
-		if e.physical_keycode == KEY_E or e.physical_keycode == KEY_SPACE or e.physical_keycode == KEY_ENTER:
-			_act()
-
-
-func _detect_near() -> void:
-	var best := ""
-	var bd := 1e9
-	for k in stations:
-		var s: Dictionary = stations[k]
-		var d: float = Vector2(player.position.x - s.p.x, player.position.z - s.p.z).length() / s.r
-		if d < 1.0 and d < bd:
-			bd = d
-			best = k
-	if best != near:
-		near = best
-		ui.set_action(stations[near].l if near != "" else "")
+		if shelf[pid] <= store.cap_of(pid) / 4:
+			return "Rak %s hampir kosong. Ambil karton di GUDANG (pintu belakang)." % store.PRODUCTS[pid].n
+	return "Toko lagi sepi. Rapikan rak atau tunggu pembeli di kasir."
 
 
 # ------------------------------------------------------------------ aksi
 func _act() -> void:
-	if not started or near == "" or ui.modal_open():
+	if not started or ui.modal_open() or target == "":
 		return
-	if near == "gudang":
+	if target == "gudang":
 		_open_gudang()
-	elif near == "kasir":
-		_serve_kasir()
-	elif near.begins_with("rak_"):
-		_restock(near.substr(4))
+	elif target == "kasir":
+		if _front_customer() != null and _unscanned() == 0 and not counter_items.is_empty():
+			_payment()
+	elif target.begins_with("scan:"):
+		_scan(target_node.get_meta("item"))
+	elif target.begins_with("rak_"):
+		_restock(target.substr(4))
 
 
 func _open_gudang() -> void:
 	if carry_pid != "":
-		ui.toast("Tanganmu masih bawa karton %s." % PROD[carry_pid][0], "bad")
+		ui.toast("Tanganmu masih bawa karton %s." % store.PRODUCTS[carry_pid].n, "bad")
 		return
-	var body := ui.open_modal("📦 Gudang: ambil 1 karton")
-	ui.add_text(body, "Pilih barang yang raknya paling kosong. 1 karton = 6 pcs.", 15, Color("6b5a4a"))
+	_release_mouse()
+	var bodyv := ui.open_modal("Gudang: ambil 1 karton")
+	ui.add_text(bodyv, "Pilih barang yang raknya paling kosong. 1 karton = 12 pcs (ember/kotak: 4).", 15, Color("6b5a4a"))
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
-	body.add_child(grid)
-	for pid in PROD:
+	bodyv.add_child(grid)
+	for pid in shelf:
 		var b := Button.new()
-		b.text = "%s\nrak %d · gudang %d" % [PROD[pid][0], shelf[pid], gudang[pid]]
-		b.custom_minimum_size = Vector2(190, 62)
+		b.text = "%s\nrak %d/%d · gudang %d" % [store.PRODUCTS[pid].n, shelf[pid], store.cap_of(pid), gudang[pid]]
+		b.custom_minimum_size = Vector2(200, 62)
 		b.add_theme_font_size_override("font_size", 14)
-		if shelf[pid] <= 3:
+		if shelf[pid] <= store.cap_of(pid) / 4:
 			b.add_theme_stylebox_override("normal", ui._sb(Color("dc2626"), 12))
 		b.disabled = gudang[pid] <= 0
 		b.pressed.connect(func():
 			carry_pid = pid
-			carry_units = min(6, gudang[pid])
+			carry_units = min(4 if store.PRODUCTS[pid].has("glb") else 12, gudang[pid])
 			gudang[pid] -= carry_units
-			carry_box.visible = true
-			ui.close_modal()
-			ui.toast("📦 Bawa karton %s (%d pcs). Antar ke raknya." % [PROD[pid][0], carry_units]))
+			carry_node.visible = true
+			_close_modal()
+			ui.toast("Bawa karton %s (%d pcs). Cari raknya." % [store.PRODUCTS[pid].n, carry_units]))
 		grid.add_child(b)
-	ui.add_button(body, "Tutup", ui.close_modal, true)
+	ui.add_button(bodyv, "Tutup", _close_modal, true)
 
 
 func _restock(pid: String) -> void:
 	if carry_pid == "":
-		ui.toast("Rak %s: %d/%d. Ambil karton di gudang dulu." % [PROD[pid][0], shelf[pid], World.CAP])
+		ui.toast("Rak %s: %d/%d. Ambil karton di gudang dulu." % [store.PRODUCTS[pid].n, shelf[pid], store.cap_of(pid)])
+		hold_t = 0.6
 		return
 	if carry_pid != pid:
-		ui.toast("Ini rak %s, kamu bawa %s. Cek label raknya!" % [PROD[pid][0], PROD[carry_pid][0]], "bad")
+		ui.toast("Ini rak %s, kamu bawa %s. Cek label harganya!" % [store.PRODUCTS[pid].n, store.PRODUCTS[carry_pid].n], "bad")
+		hold_t = 0.8
 		return
-	var put: int = min(carry_units, World.CAP - shelf[pid])
-	shelf[pid] += put
-	carry_units -= put
-	world.set_stock(pid, shelf[pid])
-	player.pose = "Work"
-	get_tree().create_timer(1.2).timeout.connect(func(): player.pose = "Idle")
-	energy = max(0.0, energy - 2)
+	if shelf[pid] >= store.cap_of(pid):
+		ui.toast("Rak %s sudah penuh. Sisa %d pcs balikin ke gudang nanti." % [store.PRODUCTS[pid].n, carry_units])
+		hold_t = 0.8
+		return
+	shelf[pid] += 1
+	carry_units -= 1
+	store.set_stock(pid, shelf[pid])
+	energy = max(0.0, energy - 0.15)
+	hold_t = 0.16
 	if carry_units <= 0:
 		carry_pid = ""
-		carry_box.visible = false
-	ui.toast("🗄️ Rak %s terisi %d pcs%s" % [PROD[pid][0], put, (" (sisa %d di karton)" % carry_units) if carry_units > 0 else ""], "good")
+		carry_node.visible = false
+		ui.toast("Karton kosong. Rak %s: %d/%d." % [store.PRODUCTS[pid].n, shelf[pid], store.cap_of(pid)], "good")
 
 
-func _serve_kasir() -> void:
+func _release_mouse() -> void:
+	if not touch:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _close_modal() -> void:
+	ui.close_modal()
+	if not touch and started:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+# ------------------------------------------------------------------ kasir
+func _unscanned() -> int:
+	var n := 0
+	for it in counter_items:
+		if not it.scanned:
+			n += 1
+	return n
+
+
+func _put_on_counter(c: Dictionary) -> void:
+	var i := 0
+	for pid in c.items:
+		for q in c.items[pid]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = store.meshes[pid]
+			var p := store.counter_slot(i)
+			mi.position = p + Vector3(0, 0.4, 0)
+			mi.rotation.y = randf_range(-0.4, 0.4) + PI / 2
+			if store.PRODUCTS[pid].has("glb"):
+				mi.scale = Vector3.ONE * 0.8
+			add_child(mi)
+			var tw := create_tween()
+			tw.tween_interval(i * 0.25)
+			tw.tween_property(mi, "position", p, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			var it := {"node": mi, "pid": pid, "scanned": false}
+			var sb := StaticBody3D.new()
+			sb.collision_layer = 2
+			sb.collision_mask = 0
+			sb.set_meta("act", "scan:%d" % i)
+			sb.set_meta("item", it)
+			var cs := CollisionShape3D.new()
+			var sh := BoxShape3D.new()
+			sh.size = Vector3(0.22, 0.25, 0.22)
+			cs.shape = sh
+			cs.position.y = 0.12
+			sb.add_child(cs)
+			mi.add_child(sb)
+			counter_items.append(it)
+			i += 1
+
+
+func _scan(it: Dictionary) -> void:
+	if it.scanned:
+		return
+	it.scanned = true
+	var price: float = store.PRODUCTS[it.pid].p
+	pos_lines.append("%-18s %8s" % [store.PRODUCTS[it.pid].n.substr(0, 18), _rb(price)])
+	pos_sum += price
+	_pos_refresh()
+	var n: MeshInstance3D = it.node
+	for ch in n.get_children():
+		ch.queue_free()
+	var tw := create_tween()
+	tw.tween_property(n, "position", store.COUNTER + Vector3(-0.15, 0.96, -0.82), 0.28).set_trans(Tween.TRANS_QUAD)
+	ui.beep()
+	if _unscanned() == 0:
+		ui.toast("Total Rp%s. Klik meja kasir untuk terima pembayaran." % _rb(pos_sum))
+
+
+func _pos_refresh() -> void:
+	var shown := pos_lines.slice(max(0, pos_lines.size() - 6))
+	store.pos_screen.text = "AZAKA POS · %s\n%s" % [pname, "\n".join(shown) if not shown.is_empty() else "Siap melayani"]
+	store.pos_total.text = "TOTAL  Rp%s" % _rb(pos_sum)
+
+
+func _payment() -> void:
 	var c = _front_customer()
 	if c == null:
-		ui.toast("Belum ada pembeli di kasir.")
 		return
-	var total: float = PROD[c.pid][1] * c.qty
+	_release_mouse()
+	var total := pos_sum
+	if c.pay == "qris":
+		_pay_qris(c, total)
+	else:
+		_pay_cash(c, total)
+
+
+func _pay_cash(c: Dictionary, total: float) -> void:
+	var paid := total
+	for step in [5.0, 10.0, 20.0, 50.0, 100.0]:
+		if randf() < 0.55:
+			paid = ceil(total / step) * step
+			if paid > total or step == 100.0:
+				break
+	if paid < total:
+		paid = ceil(total / 50.0) * 50.0
+	if paid == total and randf() < 0.7:
+		paid = ceil((total + 1) / 50.0) * 50.0
+	var change := paid - total
+	var given := [0.0]
+	var bodyv := ui.open_modal("Pembayaran tunai · %s" % c.name)
+	ui.add_text(bodyv, "Total belanja:  Rp%s\nUang dari pembeli:  Rp%s" % [_rb(total), _rb(paid)], 20)
+	ui.add_text(bodyv, "Ambil kembalian dari laci (hitung sendiri, jangan sampai selisih!):", 15, Color("6b5a4a"))
+	var shown := ui.add_text(bodyv, "Kembalian disiapkan: Rp0", 22, Color("0f766e"))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	bodyv.add_child(grid)
+	for dn in DENOM:
+		var b := Button.new()
+		b.text = ("Rp%s" % _rb(dn)) + ("\nkoin" if dn < 1 else "")
+		b.custom_minimum_size = Vector2(136, 54)
+		b.add_theme_font_size_override("font_size", 16)
+		var col := {100: "dc2626", 50: "2563eb", 20: "16a34a", 10: "7c3aed", 5: "a16207", 2: "64748b", 1: "0d9488"}.get(int(dn), "9ca3af")
+		b.add_theme_stylebox_override("normal", ui._sb(Color(col), 10))
+		b.pressed.connect(func():
+			given[0] += dn
+			shown.text = "Kembalian disiapkan: Rp%s" % _rb(given[0])
+			ui.beep(0.5))
+		grid.add_child(b)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	bodyv.add_child(row)
+	var reset := ui.add_button(row, "Ulang hitung", func():
+		given[0] = 0.0
+		shown.text = "Kembalian disiapkan: Rp0", true)
+	reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ok := ui.add_button(row, "Kasih kembalian", func():
+		var diff: float = given[0] - change
+		if diff < -0.01:
+			ui.toast("%s: \"Mas, kembaliannya kurang Rp%s.\"" % [c.name, _rb(-diff)], "bad")
+			return
+		if diff > 0.01:
+			selisih += diff
+			ui.toast("Kelebihan kasih Rp%s. Selisih kas dipotong dari gajimu." % _rb(diff), "bad")
+		_finish_sale(c, total, diff <= 0.01))
+	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if change <= 0.0:
+		shown.text = "Uang pas, tanpa kembalian."
+
+
+func _pay_qris(c: Dictionary, total: float) -> void:
+	var fake: bool = randf() < 0.22
+	var bodyv := ui.open_modal("Pembayaran QRIS · %s" % c.name)
+	ui.add_text(bodyv, "Total: Rp%s. Pembeli scan QRIS di meja, lalu menunjukkan layar HP-nya:" % _rb(total), 17)
+	var phone := PanelContainer.new()
+	phone.add_theme_stylebox_override("panel", ui._sb(Color("ecfdf5"), 14, Color("10b981"), 2, 14))
+	bodyv.add_child(phone)
+	var pl := ui.add_text(phone, "Pembayaran Berhasil\nRp%s ke AZAKA EXPRESS PKB\n%02d:%02d WIB" % [_rb(total), clock_min() / 60 - (1 if fake else 0), clock_min() % 60], 18, Color("065f46"))
+	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var status := ui.add_text(bodyv, "Mesin EDC: menunggu notifikasi dana masuk...", 17, Color("6b5a4a"))
+	var tw := create_tween()
+	tw.tween_interval(1.6)
+	tw.tween_callback(func():
+		status.text = "Mesin EDC: belum ada dana masuk." if fake else "Mesin EDC: DANA MASUK Rp%s" % _rb(total)
+		status.add_theme_color_override("font_color", Color("b91c1c") if fake else Color("15803d")))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	bodyv.add_child(row)
+	var no := ui.add_button(row, "Tolak, minta bayar ulang", func():
+		if fake:
+			ui.toast("%s: \"Eh iya maaf, tadi salah kirim...\" Bayar tunai deh." % c.name, "good")
+			c.pay = "cash"
+			_pay_cash(c, total)
+		else:
+			ui.toast("%s kesal: \"Lho udah masuk kok, Mas!\" Cek EDC dulu sebelum nolak." % c.name, "bad")
+			_finish_sale(c, total, false), true)
+	no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var yes := ui.add_button(row, "Konfirmasi lunas", func():
+		if fake:
+			selisih += total
+			ui.toast("Bukti transfer palsu! Rp%s hilang, jadi selisih kas." % _rb(total), "bad")
+		_finish_sale(c, total, not fake))
+	yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+func _finish_sale(c: Dictionary, total: float, happy: bool) -> void:
+	_close_modal()
 	sales += total
 	served += 1
+	for it in counter_items:
+		it.node.queue_free()
+	counter_items.clear()
+	pos_lines.clear()
+	pos_sum = 0.0
+	_pos_refresh()
 	c.st = "pulang"
-	c.actor.go(_route(c.actor.position, NODES["out"]))
-	ui.toast("🧾 %s bayar %d× %s = Rp%s" % [c.name, c.qty, PROD[c.pid][0], _rb(total)], "good")
-	if LOYAL.has(c.look):
-		ui.toast("⭐ %s pelanggan setia. Makasih udah dilayani cepat!" % c.name)
+	c.actor.carrying = true
+	c.actor.go(_route(c.actor.position, NODES["oL" if randf() < 0.5 else "oR"]))
+	if happy:
+		ui.toast("Terima kasih, %s! (+Rp%s)" % [c.name, _rb(total)], "good")
+		if LOYAL.has(c.look):
+			ui.toast("%s pelanggan setia. Dilayani cepat & pas, dia senang." % c.name)
 
 
 # ------------------------------------------------------------------ pembeli NPC
@@ -381,18 +630,40 @@ func _spawn_customer() -> void:
 	var look: String = a.get_meta("look")
 	a.set_active(true)
 	a.pose = "Idle"
-	a.speed = randf_range(1.15, 1.45)
-	a.position = Vector3(randf_range(4, 20), 0, 12.0)
-	var pid: String = PROD.keys()[randi() % PROD.size()]
-	var c := {"actor": a, "pid": pid, "qty": 1 + (randi() % 3 if PROD[pid][1] < 40 else 0), "st": "masuk", "t": 0.0,
-		"look": look, "name": LOYAL.get(look, NAMES[randi() % NAMES.size()])}
-	a.go(_route(a.position, world.stand[pid]))
+	a.carrying = false
+	a.speed = randf_range(1.1, 1.4)
+	var side := "oL" if randf() < 0.5 else "oR"
+	a.position = NODES[side] + Vector3(0, 0, randf_range(-0.5, 0.5))
+	var want := {}
+	var keys := shelf.keys()
+	keys.shuffle()
+	for k in range(1 + randi() % 3):
+		var pid: String = keys[k]
+		want[pid] = 1 + (randi() % 2 if store.PRODUCTS[pid].p < 40 else 0)
+	var c := {"actor": a, "want": want, "todo": want.keys(), "items": {}, "st": "jalan", "t": 0.0, "qi": 99,
+		"look": look, "name": LOYAL.get(look, NAMES[randi() % NAMES.size()]), "pay": "qris" if randf() < 0.4 else "cash"}
+	_next_shelf(c)
 	customers.append(c)
+
+
+func _next_shelf(c: Dictionary) -> void:
+	if c.todo.is_empty():
+		if c.items.is_empty():
+			c.st = "pulang"
+			c.actor.go(_route(c.actor.position, NODES["oR"]))
+		else:
+			c.st = "antre"
+			c.qi = 99
+		return
+	var pid: String = c.todo.pop_front()
+	c.cur = pid
+	c.st = "jalan"
+	c.actor.go(_route(c.actor.position, store.live[pid].stand))
 
 
 func _front_customer():
 	for c in customers:
-		if c.st == "antre" and c.qi == 0 and c.actor.path.is_empty():
+		if c.st == "kasir":
 			return c
 	return null
 
@@ -400,101 +671,113 @@ func _front_customer():
 func _queue_len() -> int:
 	var n := 0
 	for c in customers:
-		if c.st == "antre":
+		if c.st == "antre" or c.st == "kasir":
 			n += 1
 	return n
 
 
 func _update_customers(dt: float) -> void:
 	spawn_t -= dt
-	if spawn_t <= 0 and not pool.is_empty():
-		spawn_t = randf_range(9.0, 16.0)
+	if spawn_t <= 0 and not pool.is_empty() and _queue_len() < 4:
+		spawn_t = randf_range(14.0, 24.0)
 		_spawn_customer()
-	var qi := 0
 	for c in customers.duplicate():
 		var a: Actor = c.actor
 		a.step_path(dt)
 		c.t += dt
 		match c.st:
-			"masuk":
+			"jalan":
 				if a.path.is_empty():
 					c.st = "ambil"
 					c.t = 0.0
 					a.pose = "Work"
-					a.face(world.stand[c.pid] - a.position + Vector3((1 if world.stand[c.pid].x < 12 else -1) * 1.0, 0, 0), 1.0)
+					var L: Dictionary = store.live[c.cur]
+					a.face(L.pos - a.position, 1.0)
 			"ambil":
-				if c.t > 1.6:
+				a.face(store.live[c.cur].pos - a.position, dt, 6.0)
+				if c.t > 1.4:
 					a.pose = "Idle"
-					if shelf[c.pid] >= c.qty:
-						shelf[c.pid] -= c.qty
-						world.set_stock(c.pid, shelf[c.pid])
-						c.st = "antre"
-						c.qi = 99
-					else:
+					var pid: String = c.cur
+					var q: int = min(c.want[pid], shelf[pid])
+					if q > 0:
+						shelf[pid] -= q
+						store.set_stock(pid, shelf[pid])
+						c.items[pid] = q
+						a.carrying = true
+					elif started:
+						ui.toast("%s nggak nemu %s (rak kosong)." % [c.name, store.PRODUCTS[pid].n], "bad")
+					_next_shelf(c)
+			"kasir":
+				if a.path.is_empty():
+					a.face(Vector3(-1, 0, 0), dt, 6.0)
+					if not started and c.t > 4.0:
+						for it in counter_items:
+							it.node.queue_free()
+						counter_items.clear()
 						c.st = "pulang"
-						if started:
-							ui.toast("😞 %s nggak nemu %s (rak kosong)" % [c.name, PROD[c.pid][0]], "bad")
-						a.go(_route(a.position, NODES["out"]))
-			"antre":
-				pass
+						a.go(_route(a.position, NODES["oL"]))
 			"pulang":
 				if a.path.is_empty():
 					a.set_active(false)
 					pool.append(a)
 					customers.erase(c)
 					continue
-		a.carrying = false
 		a.update_anim()
-	# susun antrean kasir
+	# antrean kasir
+	var qi := 0
 	for c in customers:
-		if c.st == "antre":
-			var target: Vector3 = QUEUE[min(qi, QUEUE.size() - 1)]
-			if c.qi != qi:
-				c.qi = qi
-				c.actor.go(_route(c.actor.position, target))
-			if c.actor.path.is_empty():
-				c.actor.face(Vector3(0, 0, -1), dt * 3)
-			qi += 1
-			# tanpa pemain (menu), kasir otomatis
-			if not started and c.qi == 0 and c.actor.path.is_empty():
-				c.t += 0
-				if randf() < dt * 0.4:
-					c.st = "pulang"
-					c.actor.go(_route(c.actor.position, NODES["out"]))
+		if c.st != "antre" and c.st != "kasir":
+			continue
+		var tgt: Vector3 = QUEUE[min(qi, QUEUE.size() - 1)]
+		if c.qi != qi:
+			c.qi = qi
+			c.actor.go(_route(c.actor.position, tgt))
+		if qi == 0 and c.st == "antre" and c.actor.path.is_empty():
+			c.st = "kasir"
+			c.t = 0.0
+			c.actor.carrying = false
+			_put_on_counter(c)
+		elif c.actor.path.is_empty():
+			c.actor.face(Vector3(-1, 0, -0.3), dt * 3)
+		qi += 1
 
 
-# ------------------------------------------------------------------ rute NPC (graf titik)
-func _corridor(p: Vector3) -> String:
-	if p.z < -3.3 and p.z > -11.7:
-		if p.x < 7.4:
+# ------------------------------------------------------------------ rute NPC
+func _aisle(p: Vector3) -> String:
+	if p.z < -3.15 and p.z > -6.95:
+		if p.x < 3.4:
 			return "A"
-		elif p.x < 15.4:
+		elif p.x > 4.6 and p.x < 6.2:
 			return "B"
-		return "C"
+		elif p.x > 7.4:
+			return "C"
 	return ""
 
 
 func _entries(p: Vector3) -> Array:
-	var c := _corridor(p)
+	var c := _aisle(p)
 	if c != "":
 		return ["f" + c, "b" + c]
-	if p.z > 0.3:
-		return ["door", "out"]
-	if p.z < -12.4:
-		return ["gdin"] if p.x < 8 else ["stin"]
-	var best := "in"
+	if p.z > 1.0:
+		return ["mall", "oL", "oR"]
+	if p.z > -0.2:
+		return ["door"]
+	var best := []
 	var bd := 1e9
-	for k in ["in", "kq", "fA", "fB", "fC"]:
+	for k in ["in", "fA", "fB", "fC", "bA", "bB", "bC"]:
 		var d: float = (NODES[k] - p).length()
 		if d < bd:
 			bd = d
-			best = k
-	return [best]
+			best = [k]
+	return best
 
 
 func _route(a: Vector3, b: Vector3) -> Array:
-	var ca := _corridor(a)
-	if ca != "" and ca == _corridor(b):
+	var ca := _aisle(a)
+	if ca != "" and ca == _aisle(b):
+		return [b]
+	# area depan (antrean / dekat pintu) bebas halangan
+	if a.z > -3.0 and a.z < -0.2 and b.z > -3.0 and b.z < -0.2:
 		return [b]
 	var adj := {}
 	for e in EDGES:
@@ -520,9 +803,12 @@ func _route(a: Vector3, b: Vector3) -> Array:
 				prev[v] = u
 				if not todo.has(v):
 					todo.append(v)
+	var ends := _entries(b)
+	if b.z > -3.0 and b.z < -0.2:
+		ends = ["in", "fB", "fA"]
 	var best := ""
 	var bd := 1e9
-	for k in _entries(b):
+	for k in ends:
 		if dist.has(k) and dist[k] + (NODES[k] - b).length() < bd:
 			bd = dist[k] + (NODES[k] - b).length()
 			best = k
@@ -533,24 +819,3 @@ func _route(a: Vector3, b: Vector3) -> Array:
 		cur = prev.get(cur, "")
 	pts.append(b)
 	return pts
-
-
-# ------------------------------------------------------------------ kamera
-func _update_camera(dt: float) -> void:
-	var yaw := 0.62
-	var pitch := 0.86
-	var dist := 14.0
-	var vp := get_viewport().get_visible_rect().size
-	if vp.x < vp.y:
-		dist = 20.0
-	if started:
-		cam_target = cam_target.lerp(Vector3(player.position.x, 0.8, player.position.z - 0.5), clamp(dt * 6, 0, 1))
-	else:
-		var x := 12.0 + sin(menu_t * 0.08) * 8.0
-		cam_target = cam_target.lerp(Vector3(x, 0.5, -5), clamp(dt * 1.5, 0, 1))
-		yaw = 0.5
-		pitch = 0.62
-		dist = 26.0
-	var off := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
-	cam.position = cam.position.lerp(cam_target + off, clamp(dt * 6, 0, 1)) if started else cam_target + off
-	cam.look_at(cam_target, Vector3.UP)
