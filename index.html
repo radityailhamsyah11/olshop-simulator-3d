@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#f97316">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🛍️%3C/text%3E%3C/svg%3E">
 <title>Olshop Simulator 3D</title>
-<meta name="description" content="Simulator jualan online di kios kampung, 3D low-poly. Packing paket, antar ke agen, biayai kuliah Dina.">
+<meta name="description" content="Simulator admin olshop di kios kampung (3D). Kelola pesanan marketplace, packing, kirim paket, potongan biaya & pajak, naik level.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="src/style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
@@ -18,14 +18,16 @@
 <div id="labels"></div>
 
 <div id="hud" hidden>
-  <div class="hrow">
-    <span class="chip" id="hDay"></span>
-    <span class="chip money" id="hMoney"></span>
-    <span class="chip" id="hRate"></span>
-    <span class="chip en"><span id="hEn"></span><i class="mini"><b id="hEnBar"></b></i></span>
-    <button class="chip btn" id="bMute" aria-label="suara" onclick="toggleMute()">🔊</button>
+  <div class="hbar">
+    <div class="hl">
+      <div class="clock"><b id="hClock">08:00</b><small id="hDate"></small></div>
+      <button class="lvl" onclick="openPerf()" aria-label="level toko"><span class="lvn" id="hLvN">1</span><span class="lvt"><b id="hLvT"></b><small id="hTask"></small></span></button>
+    </div>
+    <div class="hr">
+      <div class="money"><b id="hMoney"></b><small id="hSaldo"></small></div>
+      <div class="hchips"><span class="chip" id="hRate"></span><span class="chip en"><span id="hEn"></span><i class="mini"><b id="hEnBar"></b></i></span><span class="chip warn" id="hPen" hidden></span><button class="chip btn" id="bMute" aria-label="suara" onclick="toggleMute()">🔊</button></div>
+    </div>
   </div>
-  <div class="hrow sub"><span class="chip goal" id="hGoal"></span></div>
   <div id="bar"><i id="barFill"></i></div>
 </div>
 
@@ -47,7 +49,7 @@
 
 <div id="toasts"></div>
 <div id="modal" hidden></div>
-<div id="boot" class="boot">Memuat kampung… 🛵</div>
+<div id="boot" class="boot">Memuat kampung… 📦</div>
 
 <script src="src/audio.js"></script>
 <script src="src/game.js"></script>

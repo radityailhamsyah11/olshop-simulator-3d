@@ -13,16 +13,34 @@ h1,h2,h3,.big,.chip,#act,#ordsBtn{font-family:'Baloo 2',Nunito,system-ui,sans-se
 
 /* ---------- HUD ---------- */
 #hud{position:fixed;top:0;left:0;right:0;z-index:5;padding:calc(8px + env(safe-area-inset-top)) 10px 0;pointer-events:none}
-#hud .hrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:760px;margin:0 auto}
-#hud .hrow.sub{margin-top:5px}
-.chip{background:rgba(43,33,24,.78);color:#fff;border-radius:14px;padding:3px 10px;font-weight:700;font-size:14px;line-height:22px;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 0 rgba(0,0,0,.18);backdrop-filter:blur(4px)}
-.chip.money{background:var(--good)}
+.hbar{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;max-width:1100px;margin:0 auto}
+.hl,.hr{display:flex;gap:8px;align-items:flex-start}
+.hr{flex-direction:column;align-items:flex-end;gap:5px}
+.clock,.money,.lvl{background:rgba(32,22,14,.74);color:#fff;border-radius:14px;padding:5px 12px;box-shadow:0 3px 0 rgba(0,0,0,.2);backdrop-filter:blur(4px);display:flex;flex-direction:column;line-height:1.05}
+.clock b{font:800 26px 'Baloo 2',sans-serif;letter-spacing:.5px}
+.clock small,.money small{font-size:11px;font-weight:800;opacity:.85;margin-top:2px}
+.money{align-items:flex-end}
+.money b{font:800 24px 'Baloo 2',sans-serif;color:#4ade80}
+.lvl{flex-direction:row;align-items:center;gap:8px;border:0;pointer-events:auto;cursor:pointer;padding:5px 12px 5px 6px;text-align:left}
+.lvn{width:36px;height:36px;border-radius:10px;background:linear-gradient(#fb923c,#ea580c);color:#fff;font:800 22px 'Baloo 2',sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2)}
+.lvt{display:flex;flex-direction:column;line-height:1.1}
+.lvt b{font-size:13px;color:#fff}
+.lvt small{font-size:11.5px;color:#fdba74;font-weight:800}
+.hchips{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.chip{background:rgba(32,22,14,.74);color:#fff;border-radius:12px;padding:2px 9px;font-weight:800;font-size:12.5px;line-height:22px;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 0 rgba(0,0,0,.18);backdrop-filter:blur(4px)}
 .chip.btn{pointer-events:auto;border:0}
-.chip.goal{background:rgba(255,250,243,.92);color:var(--ink);font-size:12.5px}
-.chip .mini{display:inline-block;width:42px;height:7px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden}
-.chip .mini b{display:block;height:100%;background:#facc15;width:100%}
-#bar{height:5px;background:rgba(0,0,0,.18);border-radius:3px;margin:6px auto 0;overflow:hidden;max-width:420px}
+.chip.warn{background:#b91c1c}
+.chip[hidden]{display:none}
+.chip .mini{display:inline-block;width:38px;height:7px;border-radius:4px;background:rgba(255,255,255,.25);overflow:hidden}
+.chip .mini b{display:block;height:100%;background:#22c55e;width:100%}
+#bar{height:5px;background:rgba(0,0,0,.2);border-radius:3px;margin:7px auto 0;overflow:hidden;max-width:420px}
 #bar i{display:block;height:100%;background:linear-gradient(90deg,#fde68a,#f97316,#7c3aed);width:0}
+@media (max-width:520px){
+  .clock b{font-size:21px}.money b{font-size:19px}
+  .lvt b{font-size:12px}.lvn{width:30px;height:30px;font-size:18px}
+  .hl{flex-direction:column;gap:5px}
+  .money small{max-width:150px;text-align:right}
+}
 
 /* ---------- Panel (pagi / malam / cerita) ---------- */
 .panel{position:fixed;z-index:6;left:50%;transform:translateX(-50%);top:calc(var(--hudb,80px) + 10px);width:min(560px,calc(100% - 20px));max-height:calc(100% - var(--hudb,80px) - 22px);overflow:auto;background:var(--glass);border-radius:22px;padding:14px 14px 16px;box-shadow:0 10px 40px rgba(60,30,0,.28);border:2px solid #fff;backdrop-filter:blur(8px);-webkit-overflow-scrolling:touch}
@@ -157,3 +175,32 @@ ul.how{padding-left:18px;line-height:1.55;font-size:14px}
   #act{min-width:120px;font-size:14px}
   #joy{width:112px;height:112px}
 }
+
+/* ---------- v0.7: level, tugas, pesanan ---------- */
+.sub{font:800 16px 'Baloo 2',sans-serif;margin:16px 0 6px}
+.banner.ev{background:#dbeafe;border-color:#93c5fd}
+.tabs.sm button{flex:1 1 18%;font-size:11.5px;padding:7px 2px}
+.tabs button b{background:var(--acc);color:#fff;border-radius:9px;padding:0 6px;font-size:11px}
+.prow.lock{opacity:.55}
+.prow .cxl{border-color:var(--bad);color:var(--bad);font-size:12px}
+.ordrow small .urg{color:#c2410c;font-weight:800}
+.late{color:var(--bad);font-weight:800}
+.urg{color:#c2410c;font-weight:800}
+.lvcard{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#fff7ed,#ffedd5);border:2px solid #fdba74;border-radius:16px;padding:12px;margin-bottom:10px}
+.lvbadge{width:52px;height:52px;flex:none;border-radius:14px;background:linear-gradient(#fb923c,#ea580c);color:#fff;font:800 30px 'Baloo 2',sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 -4px 0 rgba(0,0,0,.2),0 3px 8px rgba(234,88,12,.35)}
+.task{display:flex;justify-content:space-between;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-bottom:6px;font-size:14px}
+.task.ok{background:#f0fdf4;border-color:#86efac}
+.task b{white-space:nowrap}
+.rev{background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin-bottom:5px;font-size:13px}
+.rev b{color:#f59e0b}
+.lvup{display:flex;align-items:center;gap:12px;font-size:20px;margin:4px 0 10px}
+.unl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.unl div{background:#fff7ed;border:1.5px solid #fdba74;border-radius:12px;padding:9px;font-weight:700;font-size:13.5px}
+.phome{background:linear-gradient(160deg,#fb923c,#c2410c);color:#fff;border-radius:16px;padding:14px;margin-bottom:6px}
+.pclock{font:800 34px 'Baloo 2',sans-serif;line-height:1}
+.pdate{font-size:13px;font-weight:700;opacity:.9}
+.pbal{font:800 20px 'Baloo 2',sans-serif;margin-top:6px}
+.pbal small{font:700 12px Nunito,sans-serif;opacity:.85}
+.apps button.lk{opacity:.5}
+.confetti{position:fixed;top:-20px;width:9px;height:14px;z-index:60;pointer-events:none;border-radius:2px;animation:cf linear forwards}
+@keyframes cf{to{transform:translateY(110vh) rotate(720deg)}}
