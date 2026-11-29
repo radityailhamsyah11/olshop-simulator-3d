@@ -34,6 +34,15 @@ var act_bodies: Array = []
 var pos_screen: Label3D
 var pos_total: Label3D
 var carton_mesh: Mesh
+var iso := false          # kamera isometrik: dinding depan/kanan & plafon disembunyikan
+var real := false         # latar hasil render Blender diproyeksikan ke geometri
+var real_meta := {}
+var _cuts: Array = []
+
+
+func cut(n: Node3D) -> Node3D:
+	_cuts.append(n)
+	return n
 
 
 func build() -> void:
@@ -47,6 +56,88 @@ func build() -> void:
 	_gudang()
 	_shelving()
 	_decor_flush()
+	if real:
+		_real_extras()
+	if iso:
+		for n in _cuts:
+			n.visible = false
+		for n in find_children("*", "Label3D", true, false):
+			if real:
+				n.visible = false
+	if real:
+		_apply_projection()
+
+
+# ------------------------------------------------------------------ versi REAL: latar render Blender
+func _apply_projection() -> void:
+	real_meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/real/azaka_bg.json"))
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+uniform sampler2D bg : source_color, filter_linear;
+uniform vec3 c0;
+uniform vec3 rx;
+uniform vec3 uy;
+uniform vec2 sz;
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec3 d = wp - c0;
+	vec2 uv = vec2(0.5 + dot(d, rx) / sz.x, 0.5 - dot(d, uy) / sz.y);
+	ALBEDO = texture(bg, uv).rgb;
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("bg", load("res://assets/real/azaka_bg.png"))
+	var b := real_basis()
+	var t: Array = real_meta.target
+	m.set_shader_parameter("c0", Vector3(t[0], t[1], t[2]))
+	m.set_shader_parameter("rx", b.x)
+	m.set_shader_parameter("uy", b.y)
+	var res: Array = real_meta.res
+	m.set_shader_parameter("sz", Vector2(real_meta.ortho, real_meta.ortho * res[1] / res[0]))
+	var live_nodes := []
+	for pid in live:
+		live_nodes.append(live[pid].mmi)
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		if n in live_nodes or not n.visible or n is Label3D:
+			continue
+		if n.has_meta("decal"):
+			# decal AO/bayangan palsu tidak boleh ikut diproyeksikan (jadi kotak kuning)
+			n.visible = false
+			continue
+		n.material_override = m
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# layar latar di belakang semuanya: isi piksel yang tidak tertutup geometri
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(real_meta.ortho * 1.2, real_meta.ortho * 1.2)
+	q.mesh = qm
+	q.material_override = m
+	var tg := Vector3(t[0], t[1], t[2])
+	q.global_transform = Transform3D(b, tg - b.z * 25.0)
+	add_child(q)
+
+
+func real_basis() -> Basis:
+	## basis kamera render (sama persis dengan kamera Blender)
+	var yaw: float = real_meta.yaw
+	var pitch: float = real_meta.pitch
+	var off := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	return Basis.looking_at(-off, Vector3.UP)
+
+
+func _real_extras() -> void:
+	## benda yang ada di render tapi belum ada di geometri: beri badan (tabrakan + kedalaman)
+	var inv := flat(Color.WHITE)
+	solid(Vector3(1.0, 0.6, 0.8), Vector3(5.4, 0.3, -2.55), inv)       # palet promo cat
+	solid(Vector3(1.1, 0.62, 0.9), Vector3(8.95, 0.31, -7.2), inv)     # kardus menumpuk
+	solid(Vector3(0.55, 1.1, 0.8), Vector3(8.3, 0.55, -7.05), inv)     # troli barang
+	solid(Vector3(0.4, 1.3, 0.4), Vector3(0.9, 0.65, -0.6), inv)       # kipas berdiri
+	solid(Vector3(0.34, 0.45, 0.34), Vector3(9.55, 0.22, -2.0), inv)   # tempat sampah
+	solid(Vector3(0.36, 0.3, 0.36), Vector3(9.2, 0.15, -7.55), inv)    # ember pel
+	# pintu gudang ditutup: ambil karton cukup di depan pintu
+	solid(Vector3(1.2, 2.1, 0.1), Vector3(7.9, 1.05, -8.05), inv)
 
 
 # ------------------------------------------------------------------ helper fisik
@@ -83,6 +174,8 @@ func hotspot(id: String, size: Vector3, pos: Vector3, rot_y := 0.0) -> StaticBod
 
 func ao(size: Vector2, pos: Vector3, rot := Vector3.ZERO, strength := 0.45) -> void:
 	## bayangan sudut palsu (pengganti ambient occlusion di renderer Compatibility)
+	if real:
+		return  # di versi Real latar sudah dirender Blender; decal malah jadi kotak
 	var g := Gradient.new()
 	g.set_color(0, Color(0, 0, 0, strength))
 	g.set_color(1, Color(0, 0, 0, 0))
@@ -105,6 +198,7 @@ func ao(size: Vector2, pos: Vector3, rot := Vector3.ZERO, strength := 0.45) -> v
 	q.position = pos
 	q.rotation = rot
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.set_meta("decal", true)
 	add_child(q)
 
 
@@ -179,6 +273,12 @@ func _env_indoor() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.06
 	env.adjustment_contrast = 1.05
+	if real:
+		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		env.adjustment_enabled = false
+		env.background_color = Color("1d1f22")
+		env.ambient_light_color = Color("f3dcc0")
+		env.ambient_light_energy = 0.55
 	we.environment = env
 	add_child(we)
 	# "matahari" = lampu atap mal yang sangat lebar: memberi bayangan lembut dari atas
@@ -404,7 +504,7 @@ func _room() -> void:
 	box(Vector3(10.2, 0.04, 8.2), Vector3(5, -0.02, -4), floor_m)
 	var wall := pbr("Plaster001", 0.6, Color("f1eee8"))
 	solid(Vector3(0.2, H, 8.4), Vector3(-0.1, H / 2, -4), wall)
-	solid(Vector3(0.2, H, 8.4), Vector3(10.1, H / 2, -4), wall)
+	cut(solid(Vector3(0.2, H, 8.4), Vector3(10.1, H / 2, -4), wall))
 	# dinding belakang dengan pintu gudang x 7.3..8.5
 	solid(Vector3(7.4, H, 0.2), Vector3(3.6, H / 2, -8.1), wall)
 	solid(Vector3(1.6, H, 0.2), Vector3(9.3, H / 2, -8.1), wall)
@@ -416,7 +516,7 @@ func _room() -> void:
 	ceil_m.uv1_world_triplanar = true
 	ceil_m.uv1_scale = Vector3.ONE * (1.0 / 0.6)
 	ceil_m.roughness = 0.9
-	var c := box(Vector3(10.2, 0.05, 8.2), Vector3(5, H + 0.02, -4), ceil_m)
+	var c := cut(box(Vector3(10.2, 0.05, 8.2), Vector3(5, H + 0.02, -4), ceil_m))
 	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var led := StandardMaterial3D.new()
 	led.albedo_color = Color.WHITE
@@ -425,11 +525,11 @@ func _room() -> void:
 	led.emission_energy_multiplier = 1.6
 	for x in [1.5, 3.9, 6.3, 8.7]:
 		for z in [-1.5, -3.9, -6.3]:
-			box(Vector3(0.58, 0.02, 0.58), Vector3(x, H - 0.005, z), led).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			cut(box(Vector3(0.58, 0.02, 0.58), Vector3(x, H - 0.005, z), led)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# pita brand di atas dinding (teal) + list lantai
 	var teal := flat(TEAL, 0.5)
 	box(Vector3(0.02, 0.35, 8.0), Vector3(0.01, H - 0.3, -4), teal)
-	box(Vector3(0.02, 0.35, 8.0), Vector3(9.99, H - 0.3, -4), teal)
+	cut(box(Vector3(0.02, 0.35, 8.0), Vector3(9.99, H - 0.3, -4), teal))
 	box(Vector3(10.0, 0.35, 0.02), Vector3(5, H - 0.3, -7.99), teal)
 	var skirt := flat(Color("4b5563"), 0.6)
 	box(Vector3(0.015, 0.1, 8.0), Vector3(0.008, 0.05, -4), skirt)
@@ -445,11 +545,11 @@ func _room() -> void:
 	var frame := flat(Color("30353c"), 0.35, 0.6)
 	for seg in [[0.0, 7.2], [8.6, 10.0]]:
 		var w: float = seg[1] - seg[0]
-		solid(Vector3(w, 2.5, 0.04), Vector3(seg[0] + w / 2, 1.25, 0), glass).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cut(solid(Vector3(w, 2.5, 0.04), Vector3(seg[0] + w / 2, 1.25, 0), glass)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for k in range(int(w / 1.8) + 1):
-			box(Vector3(0.06, 2.5, 0.08), Vector3(seg[0] + min(k * 1.8, w), 1.25, 0), frame)
-	box(Vector3(10.0, 0.08, 0.1), Vector3(5, 2.5, 0), frame)
-	box(Vector3(10.2, H - 2.5, 0.25), Vector3(5, 2.5 + (H - 2.5) / 2, 0), flat(TEAL, 0.45))
+			cut(box(Vector3(0.06, 2.5, 0.08), Vector3(seg[0] + min(k * 1.8, w), 1.25, 0), frame))
+	cut(box(Vector3(10.0, 0.08, 0.1), Vector3(5, 2.5, 0), frame))
+	cut(box(Vector3(10.2, H - 2.5, 0.25), Vector3(5, 2.5 + (H - 2.5) / 2, 0), flat(TEAL, 0.45)))
 	var logo := label3d("AZAKA", Vector3(3.2, 2.83, 0.14), 150, Color.WHITE, Color(0, 0, 0, 0.25))
 	logo.outline_size = 8
 	label3d("express", Vector3(4.65, 2.72, 0.14), 70, Color("facc15"), Color(0, 0, 0, 0.2))
@@ -461,8 +561,10 @@ func _room() -> void:
 	for i in 5:
 		model("keranjang", Vector3(9.4, i * 0.12, -0.55), 0.0)
 	# jam dinding, poster promo, CCTV, AC
-	_clock(Vector3(9.97, 2.35, -2.2), -PI / 2)
-	_poster("PROMO GAJIAN\nDISKON s.d. 30%", Vector3(9.97, 1.95, -0.9), -PI / 2, Color("dc2626"))
+	if not iso:
+		_clock(Vector3(9.97, 2.35, -2.2), -PI / 2)
+	if not iso:
+		_poster("PROMO GAJIAN\nDISKON s.d. 30%", Vector3(9.97, 1.95, -0.9), -PI / 2, Color("dc2626"))
 	_poster("CEK HARGA DI\nMESIN KASIR", Vector3(0.03, 2.25, -3.9), PI / 2, TEAL)
 	box(Vector3(0.9, 0.3, 0.22), Vector3(0.12, 2.75, -5.8), flat(Color("f8fafc"), 0.4)).rotation.y = 0.0
 	box(Vector3(0.12, 0.08, 0.14), Vector3(9.9, 2.95, -7.9), flat(Color("111827"), 0.3))
@@ -494,15 +596,15 @@ func _mall() -> void:
 	## koridor mal di depan toko + deretan toko seberang
 	box(Vector3(40, 0.04, 9), Vector3(5, -0.02, 4.5), tile_floor(Color("efece6"), 0.8))
 	var wall := flat(Color("ece8e1"), 0.8)
-	box(Vector3(40, 4.2, 0.2), Vector3(5, 2.1, 7.6), wall)
-	box(Vector3(40, 0.1, 9), Vector3(5, 4.2, 4.5), flat(Color("f5f3ef"), 0.9)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cut(box(Vector3(40, 4.2, 0.2), Vector3(5, 2.1, 7.6), wall))
+	cut(box(Vector3(40, 0.1, 9), Vector3(5, 4.2, 4.5), flat(Color("f5f3ef"), 0.9))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shops := [["FURNIMA", Color("7c2d12"), -6.0], ["TOY KASTIL", Color("7e22ce"), 1.5], ["KOPI KAWAN", Color("44403c"), 8.0], ["FOOD COURT  →", Color("b91c1c"), 15.0]]
 	for s in shops:
-		box(Vector3(6.4, 2.5, 0.05), Vector3(s[2], 1.25, 7.45), flat(Color(0.75, 0.85, 0.92, 0.5), 0.1))
-		box(Vector3(6.4, 0.7, 0.15), Vector3(s[2], 2.9, 7.42), flat(s[1], 0.5))
+		cut(box(Vector3(6.4, 2.5, 0.05), Vector3(s[2], 1.25, 7.45), flat(Color(0.75, 0.85, 0.92, 0.5), 0.1)))
+		cut(box(Vector3(6.4, 0.7, 0.15), Vector3(s[2], 2.9, 7.42), flat(s[1], 0.5)))
 		label3d(s[0], Vector3(s[2], 2.9, 7.33), 90, Color.WHITE, Color(0, 0, 0, 0.2), false, PI)
 	for x in [-14.0, -8.0, -2.0, 4.0, 10.0, 16.0, 22.0]:
-		var l := box(Vector3(1.2, 0.03, 0.3), Vector3(x, 4.14, 4.0), flat(Color.WHITE))
+		var l := cut(box(Vector3(1.2, 0.03, 0.3), Vector3(x, 4.14, 4.0), flat(Color.WHITE)))
 		var lm := StandardMaterial3D.new()
 		lm.emission_enabled = true
 		lm.emission = Color("fff7e6")
@@ -636,7 +738,10 @@ func _gudang() -> void:
 			box(Vector3(0.05, 2.0, 0.05), Vector3(rx + ux, 1.0, -10.6), steel)
 			box(Vector3(0.05, 2.0, 0.05), Vector3(rx + ux, 1.0, -11.1), steel)
 		solid(Vector3(2.2, 2.0, 0.65), Vector3(rx, 1.0, -10.85), flat(Color(0, 0, 0, 0))).visible = false
-		hotspot("gudang", Vector3(2.2, 2.0, 0.7), Vector3(rx, 1.0, -10.8))
+		if not real:
+			hotspot("gudang", Vector3(2.2, 2.0, 0.7), Vector3(rx, 1.0, -10.8))
+	if real:
+		hotspot("gudang", Vector3(1.4, 2.0, 0.6), Vector3(7.9, 1.0, -7.75))
 	# meja packing kecil di gudang (dipakai nanti untuk pesanan online)
 	solid(Vector3(1.6, 0.85, 0.7), Vector3(2.0, 0.425, -10.85), pbr("WoodFloor051", 1.4, Color(0.9, 0.85, 0.8)))
 	box(Vector3(0.3, 0.02, 0.3), Vector3(1.6, 0.86, -10.8), flat(Color("111827"), 0.4))
@@ -764,7 +869,7 @@ func _shelving() -> void:
 			lp = "wadah"
 		bay(Vector3(x, 0, -7.55), 0.0, pids, "PENYIMPANAN" if x == 3.0 or x == 5.0 else "-", lp)
 	# dinding kanan (menghadap -x)
-	for z in [-3.2, -4.2, -5.2, -6.2, -7.2]:
+	for z in ([] if iso else [-3.2, -4.2, -5.2, -6.2, -7.2]):
 		bay(Vector3(9.55, 0, z), -PI / 2, ["kabel", "lampu", "baterai", "kabel"] if z > -5.0 else ["pembersih", "nyamuk", "sarung", "lakban"], "LISTRIK" if z == -4.2 else ("SERBA ADA" if z == -6.2 else "-"), "")
 	# pasang MultiMesh stok live (pemain mengisi, pembeli mengambil)
 	for pid in live:

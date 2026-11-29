@@ -5,6 +5,7 @@ extends CanvasLayer
 signal start_pressed(name: String, gender: String)
 signal action_pressed
 signal phone_pressed
+signal gfx_changed(g: String)
 
 const ORANGE := Color("f97316")
 const TEAL := Color("0f766e")
@@ -38,6 +39,7 @@ var cross: Control
 var prompt_l: Label
 var _touch := false
 var _beep: AudioStreamPlayer
+var _gfx_btns := {}
 
 
 func _ready() -> void:
@@ -202,11 +204,11 @@ func _build_controls() -> void:
 	prompt_l = Label.new()
 	prompt_l.anchor_left = 0.5
 	prompt_l.anchor_right = 0.5
-	prompt_l.anchor_top = 0.5
-	prompt_l.anchor_bottom = 0.5
+	prompt_l.anchor_top = 1.0
+	prompt_l.anchor_bottom = 1.0
 	prompt_l.offset_left = -300
 	prompt_l.offset_right = 300
-	prompt_l.offset_top = 22
+	prompt_l.offset_top = -64
 	prompt_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prompt_l.add_theme_font_size_override("font_size", 18)
 	prompt_l.add_theme_color_override("font_color", Color.WHITE)
@@ -287,7 +289,7 @@ func _build_start() -> void:
 	v.add_theme_constant_override("separation", 12)
 	start_panel.add_child(v)
 	_lbl(v, "Karier di Plaza", 40, INK)
-	var sub := _lbl(v, "Hari pertama kerja di AZAKA Express, toko kecil di Plaza Kawan Baru. Jaga kasir, hitung kembalian, cek QRIS, isi rak dari gudang. Semuanya sendiri dulu.\n\nWASD jalan · mouse lihat · klik/E aksi · Esc lepas mouse", 17, Color("6b5a4a"))
+	var sub := _lbl(v, "Hari pertama kerja di AZAKA Express, toko kecil di Plaza Kawan Baru. Jaga kasir, hitung kembalian, cek QRIS, isi rak dari gudang. Semuanya sendiri dulu.\n\nWASD / klik lantai jalan · E aksi · scroll zoom", 17, Color("6b5a4a"))
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl(v, "Nama kamu", 16, Color("6b5a4a"))
 	var name_e := LineEdit.new()
@@ -321,6 +323,19 @@ func _build_start() -> void:
 		bm.add_theme_stylebox_override("normal", off); bm.add_theme_color_override("font_color", INK))
 	h.add_child(bm)
 	h.add_child(bf)
+	_lbl(v, "Grafis", 16, Color("6b5a4a"))
+	var hg := HBoxContainer.new()
+	hg.add_theme_constant_override("separation", 10)
+	v.add_child(hg)
+	for g in [["real", "Real (render)"], ["diorama", "Diorama (ringan)"]]:
+		var gb := Button.new()
+		gb.text = g[1]
+		gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gb.pressed.connect(func():
+			set_gfx(g[0])
+			gfx_changed.emit(g[0]))
+		hg.add_child(gb)
+		_gfx_btns[g[0]] = gb
 	var go := Button.new()
 	go.text = "Mulai kerja"
 	go.custom_minimum_size = Vector2(0, 58)
@@ -334,12 +349,24 @@ func _build_start() -> void:
 
 
 # ------------------------------------------------------------------ API
+func set_gfx(g: String) -> void:
+	for k in _gfx_btns:
+		var b: Button = _gfx_btns[k]
+		if k == g:
+			b.remove_theme_stylebox_override("normal")
+			b.remove_theme_color_override("font_color")
+		else:
+			b.add_theme_stylebox_override("normal", _sb(Color("e7ddd0"), 12))
+			b.add_theme_color_override("font_color", INK)
+
+
 func show_game(touch := false) -> void:
 	start_wrap.visible = false
 	hud.visible = true
 	_touch = touch
 	joy.visible = touch
-	look.visible = touch
+	look.visible = false
+	cross.visible = false
 	act_btn.visible = touch
 
 
@@ -376,7 +403,7 @@ func set_action(text: String) -> void:
 	act_btn.disabled = text == ""
 	act_btn.text = clean(text) if text != "" else "Tunjuk sesuatu"
 	if prompt_l:
-		prompt_l.text = "" if text == "" else (("[Klik / E]  " if not _touch else "") + clean(text))
+		prompt_l.text = "" if text == "" else (("[E / Spasi]  " if not _touch else "") + clean(text))
 
 
 func open_modal(title: String) -> VBoxContainer:

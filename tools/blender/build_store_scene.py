@@ -13,6 +13,7 @@ argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = argv[0] if argv else '/tmp/store.png'
 SAMPLES = int(argv[1]) if len(argv) > 1 and argv[1].isdigit() else 96
 WITH_CHARS = '--chars' in argv
+ICONS = argv[argv.index('--icons') + 1] if '--icons' in argv else ''
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 TEX = os.path.join(ROOT, 'godot', 'assets', 'textures')
 ATLAS = os.path.join(ROOT, 'assets', 'source', 'atlas', 'products')
@@ -313,6 +314,47 @@ def place(pid, pos, rot=0.0, parent=None):
     return o
 
 
+# ------------------------------------------------------------------ ikon produk untuk panel kasir
+if ICONS:
+    os.makedirs(ICONS, exist_ok=True)
+    sc.render.engine = 'CYCLES'
+    sc.cycles.samples = 24
+    sc.cycles.use_denoising = True
+    sc.render.film_transparent = True
+    sc.render.resolution_x = sc.render.resolution_y = 256
+    sc.view_settings.view_transform = 'AgX'
+    w = bpy.data.worlds.new('w')
+    sc.world = w
+    w.use_nodes = True
+    w.node_tree.nodes['Background'].inputs['Color'].default_value = lin('#d8d2c8')
+    w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.7
+    bpy.ops.object.light_add(type='AREA', location=(1.0, -1.2, 1.5))
+    kl = bpy.context.object
+    kl.data.energy = 60
+    kl.data.size = 1.2
+    kl.rotation_euler = (math.radians(45), 0, math.radians(40))
+    cd = bpy.data.cameras.new('ic')
+    cd.type = 'ORTHO'
+    cam = bpy.data.objects.new('ic', cd)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    for pid in PRODUCTS:
+        o = bpy.data.objects.new(pid, product_mesh(pid))
+        sc.collection.objects.link(o)
+        o.rotation_euler = (0, 0, math.radians(-25))
+        d = PRODUCTS[pid]
+        h = d.get('h', 0.3)
+        wdt = max(d.get('w', d.get('r', 0.1) * 2), d.get('d', d.get('r', 0.1) * 2))
+        cd.ortho_scale = max(h, wdt) * 1.45
+        tgt = Vector((0, 0, h * 0.5))
+        cam.location = tgt + Vector((0.35, -1.0, 0.45)).normalized() * 3
+        cam.rotation_euler = (tgt - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        sc.render.filepath = os.path.join(ICONS, pid + '.png')
+        bpy.ops.render.render(write_still=True)
+        bpy.data.objects.remove(o)
+        print('ICON', pid)
+    sys.exit(0)
+
 # ------------------------------------------------------------------ toko
 TEAL = '#0f766e'
 floor = tile_floor('lantai', '#c9bfae', '#c1b6a3')
@@ -349,7 +391,7 @@ text('PROMO GAJIAN\nDISKON s.d. 30%', (0.03, 1.9, -3.4), 0.1, _mats['putih'], ma
 cyl('apar', 0.08, 0.55, (9.6, 0.0, -0.6), mat('apar', '#c1121f', 0.3, 0.2))
 
 
-def bay(origin, ry, pids, title='', rng=random):
+def bay(origin, ry, pids, title='', live='', rng=random):
     """modul rak 1 m, origin = tepi depan tengah (Godot), ry = hadap (0 = +z)"""
     fwd = Vector((math.sin(ry), 0, math.cos(ry)))
     right = Vector((math.cos(ry), 0, -math.sin(ry)))
@@ -371,6 +413,8 @@ def bay(origin, ry, pids, title='', rng=random):
             text(title, tuple(base - fwd * 0.18 + Vector((0, 1.98, 0))), 0.11, _mats['putih'], rz, 0.003)
     for li, lv in enumerate((0.14, 0.54, 0.94, 1.34)):
         pid = pids[li % len(pids)]
+        if pid == live and lv in (0.94, 1.34):
+            continue
         d = PRODUCTS[pid]
         w = d.get('w', d.get('r', 0.05) * 2)
         dp = d.get('d', d.get('r', 0.05) * 2)
@@ -387,17 +431,17 @@ def bay(origin, ry, pids, title='', rng=random):
 
 
 L = math.pi / 2
-bay((0.45, 0, -4.2), L, ['sarung', 'obeng', 'obeng', 'sarung'], '-')
-bay((0.45, 0, -5.2), L, ['lakban', 'sarung', 'sarung', 'lakban'], 'PERKAKAS')
-bay((0.45, 0, -6.2), L, ['lakban', 'lakban', 'lakban', 'obeng'], '-')
-bay((0.45, 0, -7.2), L, ['ember', 'kabel', 'kabel', 'kabel'], 'LISTRIK')
+bay((0.45, 0, -4.2), L, ['sarung', 'obeng', 'obeng', 'sarung'], '-', 'obeng')
+bay((0.45, 0, -5.2), L, ['lakban', 'sarung', 'sarung', 'lakban'], 'PERKAKAS', 'sarung')
+bay((0.45, 0, -6.2), L, ['lakban', 'lakban', 'lakban', 'obeng'], '-', 'lakban')
+bay((0.45, 0, -7.2), L, ['ember', 'kabel', 'kabel', 'kabel'], 'LISTRIK', 'kabel')
 for z in (-4.0, -5.0, -6.0):
-    bay((3.56, 0, z), -L, ['cat'] * 4 if z > -4.5 else (['lem'] * 4 if z > -5.5 else ['cat', 'lem', 'cat', 'lem']), 'CAT & LEM' if z == -5.0 else '-')
-    bay((4.44, 0, z), L, ['lampu', 'lampu', 'baterai', 'baterai'] if z > -4.5 else ['kabel', 'lampu', 'lampu', 'lampu'], 'LAMPU & BATERAI' if z == -5.0 else '-')
-    bay((6.36, 0, z), -L, ['pembersih'] * 4 if z > -5.5 else ['nyamuk', 'pembersih', 'nyamuk', 'pembersih'], 'KEBERSIHAN' if z == -5.0 else '-')
-    bay((7.24, 0, z), L, ['nyamuk'] * 4 if z > -4.5 else ['lakban', 'nyamuk', 'nyamuk', 'pembersih'], 'RUMAH TANGGA' if z == -5.0 else '-')
+    bay((3.56, 0, z), -L, ['cat'] * 4 if z > -4.5 else (['lem'] * 4 if z > -5.5 else ['cat', 'lem', 'cat', 'lem']), 'CAT & LEM' if z == -5.0 else '-', 'cat' if z > -4.5 else ('lem' if z > -5.5 else ''))
+    bay((4.44, 0, z), L, ['lampu', 'lampu', 'baterai', 'baterai'] if z > -4.5 else ['kabel', 'lampu', 'lampu', 'lampu'], 'LAMPU & BATERAI' if z == -5.0 else '-', 'baterai' if z > -4.5 else ('lampu' if z > -5.5 else ''))
+    bay((6.36, 0, z), -L, ['pembersih'] * 4 if z > -5.5 else ['nyamuk', 'pembersih', 'nyamuk', 'pembersih'], 'KEBERSIHAN' if z == -5.0 else '-', 'pembersih' if z > -4.5 else '')
+    bay((7.24, 0, z), L, ['nyamuk'] * 4 if z > -4.5 else ['lakban', 'nyamuk', 'nyamuk', 'pembersih'], 'RUMAH TANGGA' if z == -5.0 else '-', 'nyamuk' if z > -4.5 else '')
 for x in (1.0, 2.0, 3.0, 4.0, 5.0, 6.0):
-    bay((x, 0, -7.55), 0.0, ['ember', 'wadah', 'wadah', 'ember'] if int(x) % 2 == 0 else ['wadah', 'ember', 'ember', 'wadah'], 'PENYIMPANAN' if x in (3.0, 5.0) else '-')
+    bay((x, 0, -7.55), 0.0, ['ember', 'wadah', 'wadah', 'ember'] if int(x) % 2 == 0 else ['wadah', 'ember', 'ember', 'wadah'], 'PENYIMPANAN' if x in (3.0, 5.0) else '-', 'ember' if x == 3.0 else ('wadah' if x == 4.0 else ''))
 
 # ------------------------------------------------------------------ kasir
 C = Vector((2.75, 0, -1.85))
@@ -433,7 +477,9 @@ for p in ko.data.polygons:
 place('lampu', tuple(C + Vector((0.12, 0.96, 0.3))), 0.4)
 place('lem', tuple(C + Vector((0.1, 0.96, 0.08))), 0.2)
 # rak kecil di belakang kasir + kursi
-cube('rak_belakang', (0.35, 1.7, 1.8), (0.18, 0.85, -1.9), mat('rak_putih', '#f3f4f5'), 0.01)
+cube('rak_belakang', (0.12, 1.7, 1.8), (0.06, 0.85, -1.9), mat('rak_putih', '#f3f4f5'), 0.01)
+for lv in (0.58, 0.98, 1.38):
+    cube('papan_rb', (0.3, 0.02, 1.8), (0.25, lv - 0.01, -1.9), mat('rak_putih', '#f3f4f5'), 0.004)
 for lv in (0.6, 1.0, 1.4):
     for zz in range(8):
         pid = 'lampu' if lv > 1.3 else ('baterai' if lv > 0.9 else 'lakban')
@@ -477,9 +523,7 @@ cyl('kipas_dasar', 0.18, 0.03, (0.9, 0, -0.6), mon_m, 20)
 cube('kipas_tiang', (0.03, 1.1, 0.03), (0.9, 0.55, -0.6), mon_m)
 k2 = cyl('kipas_kepala', 0.22, 0.08, (0.9, 1.15, -0.6), mat('kipas', '#e8e8e8', 0.4), 24, 0.01)
 k2.rotation_euler = (math.radians(70), 0, math.radians(-50))
-# stiker antre di lantai
-for i in range(3):
-    cube('stiker%d' % i, (0.3, 0.003, 0.3), (3.5 + i * 0.95, 0.002, -1.75), mat('stiker', '#facc15', 0.6))
+# (stiker kuning dihapus: kelihatan seperti kotak nyasar di lantai)
 # nota & kalkulator di meja kasir
 cube('kalkulator', (0.1, 0.02, 0.15), tuple(C + Vector((-0.2, 0.97, 0.6))), mon_m, 0.004)
 cube('nota', (0.12, 0.002, 0.18), tuple(C + Vector((-0.22, 0.962, 0.35))), mat('kertas', '#fbfaf5', 0.8), 0.0, 0.3)
@@ -542,10 +586,10 @@ cube('plafon', (10.4, 0.05, 8.4), (5, 3.15, -4), mat('plafon', '#f4f2ee', 0.9)).
 # ------------------------------------------------------------------ kamera isometrik
 cam_data = bpy.data.cameras.new('cam')
 cam_data.type = 'ORTHO'
-cam_data.ortho_scale = 13.0
+cam_data.ortho_scale = 13.5
 cam = bpy.data.objects.new('cam', cam_data)
 sc.collection.objects.link(cam)
-target = G(4.9, 0.3, -3.7)
+target = G(4.9, 0.6, -4.0)
 YAW = math.radians(38)   # dari depan-kanan
 PITCH = math.radians(40)
 d = 30
@@ -554,7 +598,7 @@ cam.location = target + G(off.x, off.y, off.z) - G(0, 0, 0)
 direction = target - cam.location
 cam.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
 sc.camera = cam
-json.dump({'yaw': YAW, 'pitch': PITCH, 'ortho': cam_data.ortho_scale, 'target': [4.9, 0.3, -3.7], 'res': [1920, 1080]},
+json.dump({'yaw': YAW, 'pitch': PITCH, 'ortho': cam_data.ortho_scale, 'target': [4.9, 0.6, -4.0], 'res': [1920, 1080]},
           open(os.path.splitext(OUT)[0] + '.json', 'w'))
 
 sc.render.engine = 'CYCLES'
