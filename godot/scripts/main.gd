@@ -19,7 +19,7 @@ const NODES := {
 }
 const EDGES := [["oL", "mall"], ["oR", "mall"], ["mall", "door"], ["door", "in"], ["in", "fC"], ["in", "fB"],
 	["fA", "fB"], ["fB", "fC"], ["fA", "bA"], ["fB", "bB"], ["fC", "bC"], ["bA", "bB"], ["bB", "bC"]]
-const QUEUE := [Vector3(3.5, 0, -1.75), Vector3(4.45, 0, -1.6), Vector3(4.6, 0, -0.75), Vector3(5.6, 0, -0.6), Vector3(6.6, 0, -0.5)]
+const QUEUE := [Vector3(3.45, 0, -1.85), Vector3(4.35, 0, -1.85), Vector3(5.25, 0, -1.85), Vector3(6.15, 0, -1.85), Vector3(7.05, 0, -1.85)]
 const DENOM := [100, 50, 20, 10, 5, 2, 1, 0.5]   # ribuan rupiah
 const STAND_KASIR := Vector3(1.75, 0, -1.85)
 
@@ -38,6 +38,7 @@ var energy := 100.0
 var shelf := {}
 var gudang := {}
 var carry_pid := ""
+var drawer: Array = []   # sisa lembar per nominal (sejajar DENOM), ribuan
 var carry_units := 0
 var carry_box: MeshInstance3D
 var customers: Array = []
@@ -217,10 +218,13 @@ func _start(name: String, gender: String) -> void:
 	carry_box.rotation.x = -0.12
 	carry_box.visible = false
 	player.carry_node.add_child(carry_box)
+	# modal awal laci Rp300.000 (100rb,50rb,20rb,10rb,5rb,2rb,1rb,500)
+	drawer = [1, 2, 2, 2, 2, 5, 15, 10]
 	started = true
 	ui.show_game(touch)
 	ui.toast("Selamat datang, " + pname + "! Hari pertama di AZAKA Express.", "good")
 	ui.toast("Hari ini kamu sendirian. Jaga kasir, isi rak dari gudang.")
+	ui.toast("Kas awal laci: Rp%s dalam pecahan lengkap." % _rb(_kas()), "good")
 
 
 # ------------------------------------------------------------------ loop
@@ -402,7 +406,9 @@ func _label_for(t: String) -> String:
 	if t == "":
 		return ""
 	if t == "gudang":
-		return "Ambil karton di gudang" if carry_pid == "" else "Tangan penuh (karton %s)" % store.PRODUCTS[carry_pid].n
+		if carry_pid == "":
+			return "Ambil karton di gudang"
+		return "Titipkan karton %s (%d pcs)" % [store.PRODUCTS[carry_pid].n, carry_units]
 	if t == "kasir":
 		var c = _front_customer()
 		if c == null:
@@ -454,7 +460,10 @@ func _act() -> void:
 	if not started or ui.modal_open() or target == "":
 		return
 	if target == "gudang":
-		_open_gudang()
+		if carry_pid != "":
+			_deposit_gudang()
+		else:
+			_open_gudang()
 	elif target == "kasir":
 		if _front_customer() != null and not counter_items.is_empty():
 			_open_kasir()
@@ -496,6 +505,25 @@ func _open_gudang() -> void:
 			ui.toast("Bawa karton %s (%d pcs). Cari raknya." % [store.PRODUCTS[pid].n, carry_units]))
 		grid.add_child(b)
 	ui.add_button(bodyv, "Tutup", _close_modal, true)
+
+
+func _deposit_gudang() -> void:
+	var pid := carry_pid
+	var n := carry_units
+	var bodyv := ui.open_modal("Gudang: titipkan karton")
+	ui.add_text(bodyv, "Kamu membawa %d pcs %s. Titipkan lagi ke gudang?" % [n, store.PRODUCTS[pid].n], 16, Color("6b5a4a"))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	bodyv.add_child(row)
+	ui.add_button(row, "Batal", _close_modal, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ui.add_button(row, "Titipkan", func():
+		gudang[pid] = gudang.get(pid, 0) + n
+		carry_pid = ""
+		carry_units = 0
+		carry_box.visible = false
+		_close_modal()
+		ui.toast("Karton %s dititipkan ke gudang (%d pcs)." % [store.PRODUCTS[pid].n, n], "good")
+	).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func _restock(pid: String) -> void:
@@ -561,7 +589,14 @@ func _open_kasir() -> void:
 			lines.append(ln)
 		pos_l.text = "AZAKA POS · %s\n\n%s\n\nTOTAL  Rp%s" % [pname, "\n".join(lines) if not lines.is_empty() else "scan barang...", _rb(pos_sum)]
 	refresh.call()
-	var pay_btn: Button
+	# tombol bayar dibuat SEBELUM loop: lambda GDScript menangkap nilai saat dibuat,
+	# kalau dibuat sesudahnya pay_btn masih null -> tombol tak pernah aktif.
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", 8)
+	ui.add_button(r2, "Nanti dulu", _close_modal, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pay_btn := ui.add_button(r2, "Terima pembayaran", func(): _payment())
+	pay_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pay_btn.disabled = _unscanned() > 0
 	for it in counter_items:
 		var b := Button.new()
 		b.icon = load(ICONS % it.pid)
@@ -583,13 +618,7 @@ func _open_kasir() -> void:
 				pay_btn.disabled = false)
 		grid.add_child(b)
 	ui.add_text(bodyv, "Klik tiap barang untuk scan (bip). Setelah semua masuk, terima pembayaran.", 14, Color("6b5a4a"))
-	var r2 := HBoxContainer.new()
-	r2.add_theme_constant_override("separation", 8)
 	bodyv.add_child(r2)
-	ui.add_button(r2, "Nanti dulu", _close_modal, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pay_btn = ui.add_button(r2, "Terima pembayaran", func(): _payment())
-	pay_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pay_btn.disabled = _unscanned() > 0
 
 
 # ------------------------------------------------------------------ HUD
@@ -604,9 +633,37 @@ func _update_hud() -> void:
 	ui.job_l.text = "Staf Toko · " + pname
 	ui.task_l.text = "%d transaksi · Rp%s" % [served, _rb(sales)]
 	ui.money_l.text = "Rp" + _rb(money)
-	ui.kpi_l.text = ("Selisih kas: -Rp%s · " % _rb(selisih) if selisih > 0 else "") + "Antre: %d" % _queue_len()
+	ui.kpi_l.text = ("Selisih kas: -Rp%s · " % _rb(selisih) if selisih > 0 else "") + "Kas laci Rp%s · Antre: %d" % [_rb(_kas()), _queue_len()]
 	ui.energy_bar.value = energy
 	ui.hint_l.text = _hint()
+
+
+func _kas() -> float:
+	var s := 0.0
+	for i in drawer.size():
+		s += DENOM[i] * float(drawer[i])
+	return s
+
+
+func _kas_add(amount: float) -> void:
+	## pecah uang masuk ke nominal terbesar yang ada
+	var left := amount
+	for i in DENOM.size():
+		var v: float = DENOM[i]
+		var n := int(left / v + 0.0001)
+		if n > 0:
+			drawer[i] += n
+			left -= n * v
+
+
+func _note_name(dn: float) -> String:
+	return {100.0: "Jenderal Kopi", 50.0: "Ibu Warung", 20.0: "Pak Tani", 10.0: "Bu Nelayan",
+		5.0: "Mas Ojek", 2.0: "Kang Bakso", 1.0: "Adik Kecil", 0.5: "Koin"}.get(dn, "RKB")
+
+
+func _note_color(dn: float) -> String:
+	return {100.0: "b91c1c", 50.0: "1d4ed8", 20.0: "15803d", 10.0: "6d28d9",
+		5.0: "a16207", 2.0: "475569", 1.0: "0f766e", 0.5: "92400e"}.get(dn, "64748b")
 
 
 func _rb(x: float) -> String:
@@ -710,33 +767,51 @@ func _pay_cash(c: Dictionary, total: float) -> void:
 	var given := [0.0]
 	var bodyv := ui.open_modal("Pembayaran tunai · %s" % c.name)
 	ui.add_text(bodyv, "Total belanja:  Rp%s\nUang dari pembeli:  Rp%s" % [_rb(total), _rb(paid)], 20)
-	ui.add_text(bodyv, "Ambil kembalian dari laci (hitung sendiri, jangan sampai selisih!):", 15, Color("6b5a4a"))
+	var kas_l := ui.add_text(bodyv, "Kas di laci: Rp%s  ·  uang RKB (simulasi)" % _rb(_kas()), 14, Color("6b5a4a"))
 	var shown := ui.add_text(bodyv, "Kembalian disiapkan: Rp0", 22, Color("0f766e"))
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	bodyv.add_child(grid)
-	for dn in DENOM:
+	var btns: Array = []
+	var refresh := func():
+		for i in DENOM.size():
+			var dn: float = DENOM[i]
+			var b: Button = btns[i]
+			b.text = "Rp%s\n%s · ×%d" % [_rb(dn), _note_name(dn), drawer[i]]
+			b.disabled = drawer[i] <= 0
+		shown.text = "Kembalian disiapkan: Rp%s" % _rb(given[0])
+		kas_l.text = "Kas di laci: Rp%s  ·  uang RKB (simulasi)" % _rb(_kas())
+	for i in DENOM.size():
+		var dn: float = DENOM[i]
+		var col := Color(_note_color(dn))
 		var b := Button.new()
-		b.text = ("Rp%s" % _rb(dn)) + ("\nkoin" if dn < 1 else "")
-		b.custom_minimum_size = Vector2(136, 54)
-		b.add_theme_font_size_override("font_size", 16)
-		var col := {100: "dc2626", 50: "2563eb", 20: "16a34a", 10: "7c3aed", 5: "a16207", 2: "64748b", 1: "0d9488"}.get(int(dn), "9ca3af")
-		b.add_theme_stylebox_override("normal", ui._sb(Color(col), 10))
+		b.custom_minimum_size = Vector2(150, 72)
+		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_color_override("font_color", Color.WHITE)
+		b.add_theme_stylebox_override("normal", ui._sb(col, 8, col.darkened(0.4), 2, 8))
+		b.add_theme_stylebox_override("hover", ui._sb(col.lightened(0.1), 8, col.darkened(0.4), 2, 8))
+		b.add_theme_stylebox_override("disabled", ui._sb(col.darkened(0.55), 8, col.darkened(0.6), 2, 8))
+		var idx := i
 		b.pressed.connect(func():
+			if drawer[idx] <= 0:
+				return
+			drawer[idx] -= 1
 			given[0] += dn
-			shown.text = "Kembalian disiapkan: Rp%s" % _rb(given[0])
+			refresh.call()
 			ui.beep(0.5))
+		btns.append(b)
 		grid.add_child(b)
+	refresh.call()
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	bodyv.add_child(row)
-	var reset := ui.add_button(row, "Ulang hitung", func():
+	ui.add_button(row, "Ulang hitung", func():
+		_kas_add(given[0])
 		given[0] = 0.0
-		shown.text = "Kembalian disiapkan: Rp0", true)
-	reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var ok := ui.add_button(row, "Kasih kembalian", func():
+		refresh.call(), true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ui.add_button(row, "Kasih kembalian", func():
 		var diff: float = given[0] - change
 		if diff < -0.01:
 			ui.toast("%s: \"Mas, kembaliannya kurang Rp%s.\"" % [c.name, _rb(-diff)], "bad")
@@ -744,8 +819,8 @@ func _pay_cash(c: Dictionary, total: float) -> void:
 		if diff > 0.01:
 			selisih += diff
 			ui.toast("Kelebihan kasih Rp%s. Selisih kas dipotong dari gajimu." % _rb(diff), "bad")
-		_finish_sale(c, total, diff <= 0.01))
-	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_kas_add(paid)
+		_finish_sale(c, total, diff <= 0.01)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if change <= 0.0:
 		shown.text = "Uang pas, tanpa kembalian."
 
@@ -818,6 +893,7 @@ func _spawn_customer() -> void:
 	a.carrying = false
 	_npc_carry_clear(a)
 	a.speed = randf_range(0.95, 1.2)
+	a.set_meta("lane", [-0.32, 0.0, 0.32][customers.size() % 3] + randf_range(-0.05, 0.05))
 	var side := "oL" if randf() < 0.5 else "oR"
 	a.position = NODES[side] + Vector3(0, 0, randf_range(-0.5, 0.5))
 	var want := {}
@@ -844,7 +920,10 @@ func _next_shelf(c: Dictionary) -> void:
 	var pid: String = c.todo.pop_front()
 	c.cur = pid
 	c.st = "jalan"
-	c.actor.go(_route(c.actor.position, store.live[pid].stand))
+	var L: Dictionary = store.live[pid]
+	var right := Basis(Vector3.UP, float(L.ry)) * Vector3(1, 0, 0)
+	var tgt: Vector3 = (L.stand as Vector3) + right * float(c.actor.get_meta("lane", 0.0))
+	c.actor.go(_route(c.actor.position, tgt))
 
 
 func _front_customer():
@@ -879,8 +958,12 @@ func _update_customers(dt: float) -> void:
 				continue
 			var dd := Vector2(a.position.x - b.position.x, a.position.z - b.position.z)
 			var dl := dd.length()
-			if dl < 0.5 and dl > 0.001:
-				var push := dd / dl * (0.5 - dl) * 0.5
+			if dl < 0.001:
+				var ang := float(a.get_instance_id() % 628) / 100.0
+				dd = Vector2(cos(ang), sin(ang))
+				dl = 1.0
+			if dl < 0.46:
+				var push := dd / dl * (0.46 - dl) * 0.5
 				a.position += Vector3(push.x, 0, push.y)
 		var dp := Vector2(a.position.x - body.position.x, a.position.z - body.position.z)
 		var dpl := dp.length()
