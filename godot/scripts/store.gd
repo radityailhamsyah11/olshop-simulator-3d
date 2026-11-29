@@ -281,6 +281,17 @@ func _bake_atlas() -> void:
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var img := atlas_vp.get_texture().get_image()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--dump-atlas="):
+			var out := arg.substr(13)
+			img.save_png(out + ".png")
+			var meta := {}
+			for pid in cells:
+				var r: Rect2 = cells[pid]
+				meta[pid] = [r.position.x, r.position.y, r.size.x, r.size.y]
+			var f := FileAccess.open(out + ".json", FileAccess.WRITE)
+			f.store_string(JSON.stringify({"cells": meta, "products": PRODUCTS}))
+			f.close()
 	img.generate_mipmaps()
 	atlas.set_image(img)
 	atlas_vp.queue_free()
